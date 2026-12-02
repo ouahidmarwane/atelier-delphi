@@ -1,5 +1,5 @@
 // Couche de données : même interface pour Supabase (vraie séance) et pour le mode répétition local.
-import { CONFIG } from './config.js?v=202611221833';
+import { CONFIG } from './config.js?v=202612022217';
 
 const answerKey = (r) => `${r.participant_id}|${r.round}|${r.qkey}`;
 
@@ -24,7 +24,7 @@ export const getHostKey = (code) => {
     return null;
   }
 };
-const setHostKey = (code, key) => {
+export const setHostKey = (code, key) => {
   try {
     localStorage.setItem(hostKeyName(code), key);
   } catch {}
@@ -33,7 +33,7 @@ const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (
 
 // Toutes les écritures passent par des fonctions sécurisées : clé animateur ou secret du téléphone
 async function supabaseStore() {
-  const { createClient } = await import('../vendor/supabase.mjs?v=202611221833');
+  const { createClient } = await import('../vendor/supabase.mjs?v=202612022217');
   const sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, {
     realtime: { params: { eventsPerSecond: 20 } },
   });
@@ -69,6 +69,10 @@ async function supabaseStore() {
     async joinMany(code, list) {
       if (!list.length) return;
       await rpc('host_join_bots', { p_code: code, p_key: getHostKey(code), p_list: list.map((p) => ({ id: p.id, name: p.name, dept: p.dept })) });
+    },
+    async deleteSession(code) {
+      await rpc('delete_session', { p_code: code, p_key: getHostKey(code) });
+      try { localStorage.removeItem('delphi-host-key:' + code); } catch {}
     },
     async listParticipants(code) {
       return check(await withTimeout(sb.from('participants').select('id,session_code,name,dept,bot,joined_at').eq('session_code', code).order('joined_at')));
@@ -124,6 +128,9 @@ function localStore() {
     hasHostKey: (code) => !!getHostKey(code),
     async ping() {
       return true;
+    },
+    async deleteSession(code) {
+      try { localStorage.removeItem(key(code)); localStorage.removeItem('delphi-host-key:' + code); } catch {}
     },
     async createSession(code, state) {
       setHostKey(code, randomKey());

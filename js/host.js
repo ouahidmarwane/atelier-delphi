@@ -1,9 +1,9 @@
 // Écran projecteur : l'animateur pilote toute la séance d'ici.
-import { SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202611221833';
-import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202611221833';
-import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202611221833';
-import { uid, aiGroup } from './store.js?v=202611221833';
-import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202611221833';
+import { PRODUCT, EXAMPLE_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612022217';
+import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612022217';
+import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612022217';
+import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612022217';
+import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612022217';
 
 const app = document.getElementById('app');
 let store;
@@ -20,7 +20,7 @@ let connection = 'connecting';
 const akey = (a) => `${a.participant_id}|${a.round}|${a.qkey}`;
 const SAVED = 'delphi-host-session';
 
-export async function startHost(s, sessionCode) {
+export async function startHost(s, sessionCode, route = {}) {
   store = s;
   document.body.className = 'host';
   document.documentElement.className = 'is-host';
@@ -28,6 +28,12 @@ export async function startHost(s, sessionCode) {
   ripples();
   spotlight();
   bindGlobal();
+  // Lien de reprise : #/host/CODE/CLÉ installe la clé d'animateur sur cet ordinateur, puis la retire de l'adresse
+  if (sessionCode && route.extra) {
+    setHostKey(sessionCode, route.extra);
+    history.replaceState(null, '', location.pathname + location.search + '#/host/' + sessionCode);
+  }
+  if (route.view === 'edit') return renderEditor(route.code);
   if (sessionCode) {
     const ok = await openSession(sessionCode);
     if (ok) return;
@@ -35,34 +41,95 @@ export async function startHost(s, sessionCode) {
   renderLanding();
 }
 
-// ---------- Accueil ----------
+// ---------- Modèles d'atelier et historique (gardés sur cet ordinateur) ----------
+
+const MODELS = 'consensio-models';
+const HISTORY = 'consensio-history';
+const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const models = () => readJson(MODELS, []);
+const historyList = () => readJson(HISTORY, []);
+
+function remember(entry) {
+  const list = historyList().filter((h) => h.code !== entry.code);
+  list.unshift(entry);
+  writeJson(HISTORY, list.slice(0, 30));
+}
+
+function modelById(id) {
+  if (id === 'example') return { id: 'example', name: 'Exemple · MecaParts Maroc (cas du cours)', cfg: EXAMPLE_CONFIG };
+  if (id === 'blank') return { id: 'blank', name: 'Atelier vierge', cfg: BLANK_CONFIG };
+  return models().find((m) => m.id === id) || modelById('example');
+}
+
+async function createWorkshop(cfg, settings, phase = 'scenario') {
+  const c = newCode();
+  const initial = { phase, round: 0, qIndex: 0, timer: null, risks: [], roundRisks: {}, feedback: {}, resultIndex: 0, settings, config: cfg, journal: [{ t: Date.now(), e: 'Atelier créé' }], sentAt: Date.now() };
+  await store.createSession(c, initial);
+  remember({ code: c, title: cfg.scenario?.company || 'Atelier', created: Date.now(), mode: settings.async ? 'asynchrone' : 'en direct', demo: !!settings.simulation, quiz: !!settings.quizOnly });
+  location.hash = '#/host/' + c;
+}
+
+// ---------- Accueil : espace animateur ----------
 
 function renderLanding(error) {
-  const saved = localStorage.getItem(SAVED);
+  applyConfig(null);
   const opt = (vals, cur) => vals.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
+  const mine = models();
+  const hist = historyList();
+  const fmtDate = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   app.innerHTML = `
   <main class="landing">
-    <div class="landing-inner">
-      <p class="eyebrow">Gestion des risques · cas pratique</p>
-      <h1>La méthode Delphi appliquée au lancement d’une ligne chez ${esc(SCENARIO.company)}</h1>
-      <p class="lead">Cet écran pilote la séance au projecteur. Les étudiants rejoignent avec le QR code et répondent depuis leur téléphone, tour après tour, jusqu’au consensus.</p>
+    <div class="landing-inner wide">
+      <p class="eyebrow">${esc(PRODUCT.name)} · ${esc(PRODUCT.tagline)}</p>
+      <h1>Faites converger les avis d’experts sur vos risques, en direct ou à distance</h1>
+      <p class="lead">Consultation anonyme en plusieurs tours, synthèse statistique entre les tours, matrice probabilité × gravité et rapport ISO 31000 à la fin.</p>
       <p class="mode-note ${store.mode}" data-mode ${store.mode === 'supabase' ? 'hidden' : ''}>${store.mode === 'supabase'
         ? ''
-        : 'Mode répétition : sans serveur, les téléphones ne peuvent pas rejoindre. Ouvrez le lien étudiant dans un autre onglet pour tester, ou configurez Supabase.'}</p>
+        : 'Mode répétition : sans serveur, les téléphones ne peuvent pas rejoindre. Ouvrez le lien participant dans un autre onglet pour tester.'}</p>
       ${error ? `<p class="error">${esc(error)}</p>` : ''}
-      <form class="settings" id="create">
-        <label><span>Temps par question au tour 1</span>
-          <select name="duration">${opt([[60, '1 min'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min']], RULES.defaultDuration)}</select></label>
-        <label><span>Temps par risque aux tours de notation</span>
-          <select name="rating">${opt([[45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [180, '3 min']], RULES.ratingDuration)}</select></label>
-        <label class="check"><input type="checkbox" name="rehearsal" ${store.mode === 'local' ? 'checked' : ''}><span>Autoriser les participants fictifs pour répéter</span></label>
-        <div class="row">
-          <button class="btn primary lg" type="submit">Créer la session ${icon('arrow-right')}</button>
-          <button class="btn lg" type="button" data-act="quizOnly">Quiz seul</button>
-          <button class="btn lg" type="button" data-act="simulate">Lancer une simulation ${icon('play')}</button>
-          ${saved ? `<button class="btn lg" type="button" data-act="resume">Reprendre la session ${esc(saved)}</button>` : ''}
-        </div>
-      </form>
+      <div class="land-grid">
+        <form class="settings card" id="create">
+          <h2>Nouvel atelier</h2>
+          <label><span>Modèle d’atelier</span>
+            <select name="model">
+              <option value="example">Exemple · MecaParts Maroc (cas du cours)</option>
+              ${mine.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
+            </select></label>
+          <div class="row tight">
+            <button class="btn" type="button" data-act="editModel">${icon('edit')}Modifier ce modèle</button>
+            <button class="btn" type="button" data-act="newModel">${icon('plus')}Créer un modèle</button>
+          </div>
+          <label><span>Déroulement</span>
+            <select name="async">${opt([['live', 'En direct · l’animateur fait avancer les questions'], ['async', 'En autonomie · chacun répond à son rythme, l’animateur clôt le tour']], 'live')}</select></label>
+          <label><span>Temps par question au tour 1 (en direct)</span>
+            <select name="duration">${opt([[60, '1 min'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min']], RULES.defaultDuration)}</select></label>
+          <label><span>Temps par risque aux tours de notation (en direct)</span>
+            <select name="rating">${opt([[45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [180, '3 min']], RULES.ratingDuration)}</select></label>
+          <label class="check"><input type="checkbox" name="ai" checked><span>Regroupement des réponses par l’IA <small class="muted">Décoché : regroupement par mots-clés, aucune réponse n’est envoyée à un service externe. Modifiable pendant l’atelier.</small></span></label>
+          <label class="check"><input type="checkbox" name="rehearsal" ${store.mode === 'local' ? 'checked' : ''}><span>Autoriser des participants fictifs pour répéter</span></label>
+          <div class="row">
+            <button class="btn primary lg" type="submit">Créer l’atelier ${icon('arrow-right')}</button>
+            <button class="btn lg" type="button" data-act="simulate">${icon('play')}Mode démo</button>
+            <button class="btn lg" type="button" data-act="quizOnly">Quiz seul</button>
+          </div>
+        </form>
+        <section class="card history">
+          <h2>Mes ateliers <span class="muted num">${hist.length}</span></h2>
+          ${hist.length ? `<ul class="hist-list">${hist.map((h) => `
+            <li>
+              <div><b>${esc(h.title)}</b><span class="muted"> · ${fmtDate(h.created)} · ${esc(h.mode || 'en direct')}${h.demo ? ' · démo' : ''}${h.quiz ? ' · quiz' : ''}</span></div>
+              <div class="hist-actions">
+                <code>${esc(h.code)}</code>
+                <button class="btn" data-act="openHist" data-code="${esc(h.code)}">Ouvrir</button>
+                <button class="icon-btn" data-act="copyResume" data-code="${esc(h.code)}" title="Copier le lien de reprise (pour piloter depuis un autre ordinateur)">${icon('link')}</button>
+                <button class="icon-btn" data-act="forgetHist" data-code="${esc(h.code)}" title="Retirer de la liste">${icon('x')}</button>
+              </div>
+            </li>`).join('')}</ul>` : '<p class="muted">Les ateliers créés sur cet ordinateur apparaîtront ici.</p>'}
+          <p class="muted small">Le lien de reprise contient la clé d’animateur : ne le partagez qu’avec un co-animateur.</p>
+        </section>
+      </div>
+      <footer class="land-foot"><button class="linkish" data-act="privacy">Confidentialité et données</button><span class="muted">${esc(PRODUCT.name)} · version prototype</span></footer>
     </div>
   </main>`;
   if (store.mode === 'supabase') {
@@ -71,22 +138,190 @@ function renderLanding(error) {
       .catch((err) => {
         note.hidden = false;
         note.className = 'mode-note error-note';
-        note.textContent = 'Supabase ne répond pas : ' + (err.message || err) + '. Vérifiez la connexion internet ou les clés dans js/config.js.';
+        note.textContent = 'Le serveur ne répond pas : ' + (err.message || err) + '. Vérifiez la connexion internet.';
       });
   }
   app.querySelector('#create').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const settings = { duration: Number(f.get('duration')), rating: Number(f.get('rating')), rehearsal: f.get('rehearsal') === 'on' };
-    const c = newCode();
-    const initial = { phase: 'scenario', round: 0, qIndex: 0, timer: null, risks: [], roundRisks: {}, feedback: {}, resultIndex: 0, settings, sentAt: Date.now() };
+    const settings = {
+      duration: Number(f.get('duration')), rating: Number(f.get('rating')),
+      rehearsal: f.get('rehearsal') === 'on', ai: f.get('ai') === 'on', async: f.get('async') === 'async',
+    };
     try {
-      await store.createSession(c, initial);
-      location.hash = '#/host/' + c;
+      await createWorkshop(modelById(f.get('model')).cfg, settings);
     } catch (err) {
-      renderLanding('Impossible de créer la session : ' + (err.message || err));
+      renderLanding('Impossible de créer l’atelier : ' + (err.message || err));
     }
   });
+}
+
+// ---------- Éditeur de modèle d'atelier ----------
+
+function renderEditor(id) {
+  const base = id === 'new' ? { id: 'm' + Date.now().toString(36), name: 'Nouveau modèle', cfg: BLANK_CONFIG } : modelById(id);
+  // L'exemple du cours n'est jamais modifié : on travaille sur une copie
+  const editingExample = base.id === 'example';
+  const m = { id: editingExample ? 'm' + Date.now().toString(36) : base.id, name: editingExample ? 'Copie de l’exemple MecaParts' : base.name, cfg: JSON.parse(JSON.stringify(base.cfg)) };
+  m.cfg.example = false;
+  if (editingExample) m.cfg.example = true;
+  const draw = () => {
+    const c = m.cfg;
+    const sc = c.scenario;
+    app.innerHTML = `
+    <main class="landing editor">
+      <div class="landing-inner wide">
+        <p class="eyebrow">${esc(PRODUCT.name)} · modèle d’atelier</p>
+        <h1>${esc(m.name)}</h1>
+        <form id="ed" class="ed-grid">
+          <section class="card">
+            <h2>Contexte présenté aux participants</h2>
+            <label><span>Nom du modèle</span><input name="name" value="${esc(m.name)}" maxlength="60" required></label>
+            <label><span>Organisation ou projet</span><input name="company" value="${esc(sc.company)}" maxlength="60" placeholder="Ex. Hôpital régional, Banque X, Projet ERP" required></label>
+            <label><span>Sous-titre</span><input name="place" value="${esc(sc.place)}" maxlength="90" placeholder="Ex. Direction des risques · atelier du 12 janvier"></label>
+            <label><span>Contexte</span><textarea name="lead" rows="3" maxlength="400" placeholder="Ce que les participants doivent savoir">${esc(sc.lead)}</textarea></label>
+            <label><span>Enjeu</span><textarea name="stake" rows="2" maxlength="300" placeholder="Ce qui est en jeu, l’échéance, la contrainte">${esc(sc.stake)}</textarea></label>
+            <h3>Chiffres clés <span class="muted">· 6 au plus</span></h3>
+            <div class="ed-rows">${sc.facts.map((f, k) => `
+              <div class="ed-row fact-row">
+                <input data-fact="${k}" data-f="figure" value="${esc(f.figure)}" maxlength="8" placeholder="30">
+                <input data-fact="${k}" data-f="unit" value="${esc(f.unit)}" maxlength="30" placeholder="opérateurs">
+                <input data-fact="${k}" data-f="text" value="${esc(f.text)}" maxlength="90" placeholder="à recruter et à former">
+                <button type="button" class="icon-btn" data-ed="delFact" data-k="${k}" title="Retirer">${icon('x')}</button>
+              </div>`).join('')}</div>
+            ${sc.facts.length < 6 ? `<button type="button" class="btn" data-ed="addFact">${icon('plus')}Ajouter un chiffre</button>` : ''}
+          </section>
+          <section class="card">
+            <h2>Groupes de participants</h2>
+            <p class="muted small">Chaque participant choisit son groupe en rejoignant. Seul le groupe apparaît, jamais le nom.</p>
+            <div class="ed-rows">${c.groups.map((g, k) => `
+              <div class="ed-row"><span class="dot" style="--c:${GROUP_COLORS[k % GROUP_COLORS.length]}"></span>
+                <input data-group="${k}" value="${esc(g.name)}" maxlength="30" required>
+                ${c.groups.length > 2 ? `<button type="button" class="icon-btn" data-ed="delGroup" data-k="${k}" title="Retirer">${icon('x')}</button>` : ''}
+              </div>`).join('')}</div>
+            ${c.groups.length < 10 ? `<button type="button" class="btn" data-ed="addGroup">${icon('plus')}Ajouter un groupe</button>` : ''}
+            <h2>Questions du tour 1</h2>
+            <label><span>Question d’identification des risques</span><input name="riskQuestion" value="${esc(c.riskQuestion)}" maxlength="160" required></label>
+            <h3>Questions complémentaires <span class="muted">· 4 au plus</span></h3>
+            <div class="ed-rows">${c.questions.map((q, k) => `
+              <div class="ed-row"><input data-q="${k}" value="${esc(q.title)}" maxlength="160" required>
+                <button type="button" class="icon-btn" data-ed="delQ" data-k="${k}" title="Retirer">${icon('x')}</button></div>`).join('')}</div>
+            ${c.questions.length < 4 ? `<button type="button" class="btn" data-ed="addQ">${icon('plus')}Ajouter une question</button>` : ''}
+            <label class="check"><input type="checkbox" name="measures" ${c.measures ? 'checked' : ''}><span>Demander des mesures de maîtrise (facultatif pour les participants)</span></label>
+            ${c.measures ? `<label><span>Question des mesures</span><input name="measureQuestion" value="${esc(c.measureQuestion)}" maxlength="160"></label>` : ''}
+            <h2>Règles</h2>
+            <label><span>Nombre maximum de risques notés</span><input type="number" name="maxRisks" min="3" max="15" value="${c.maxRisks}"></label>
+            <label><span>Seuil de consensus (% des avis à ±1 de la médiane)</span><input type="number" name="consensus" min="50" max="100" step="5" value="${c.consensus}"></label>
+          </section>
+        </form>
+        <div class="row ed-bar">
+          <button class="btn" data-ed="back">${icon('arrow-left')}Retour</button>
+          <button class="btn" data-ed="export">${icon('download')}Exporter</button>
+          <label class="btn file-btn">${icon('upload')}Importer<input type="file" accept="application/json,.json" data-ed-import hidden></label>
+          ${models().some((x) => x.id === m.id) ? `<button class="btn" data-ed="remove">Supprimer le modèle</button>` : ''}
+          <span class="spacer"></span>
+          <button class="btn" data-ed="save">Enregistrer</button>
+          <button class="btn primary" data-ed="launch">Enregistrer et créer l’atelier ${icon('arrow-right')}</button>
+        </div>
+      </div>
+    </main>`;
+  };
+  // Lit le formulaire dans le modèle
+  const collect = () => {
+    const f = app.querySelector('#ed');
+    const v = (n) => f.elements[n]?.value?.trim() ?? '';
+    m.name = v('name') || m.name;
+    Object.assign(m.cfg.scenario, { company: v('company'), place: v('place'), lead: v('lead'), stake: v('stake') });
+    f.querySelectorAll('[data-fact]').forEach((el) => { m.cfg.scenario.facts[el.dataset.fact][el.dataset.f] = el.value.trim(); });
+    f.querySelectorAll('[data-group]').forEach((el) => { m.cfg.groups[el.dataset.group].name = el.value.trim(); });
+    f.querySelectorAll('[data-q]').forEach((el) => { m.cfg.questions[el.dataset.q].title = el.value.trim(); });
+    m.cfg.riskQuestion = v('riskQuestion');
+    m.cfg.measures = f.elements.measures.checked;
+    if (f.elements.measureQuestion) m.cfg.measureQuestion = v('measureQuestion');
+    m.cfg.maxRisks = Math.max(3, Math.min(15, Number(v('maxRisks')) || 8));
+    m.cfg.consensus = Math.max(50, Math.min(100, Number(v('consensus')) || 70));
+  };
+  const valid = () => {
+    const c = m.cfg;
+    const bad = !c.scenario.company || !c.riskQuestion || c.groups.some((g) => !g.name) || c.questions.some((q) => !q.title);
+    if (bad) toast('Complétez l’organisation, la question des risques, les groupes et les questions');
+    return !bad;
+  };
+  const save = () => {
+    const list = models().filter((x) => x.id !== m.id);
+    list.unshift({ id: m.id, name: m.name, cfg: m.cfg, updated: Date.now() });
+    writeJson(MODELS, list);
+  };
+  const nextKey = () => {
+    const used = new Set(m.cfg.questions.map((q) => q.key));
+    for (const k of ['q2', 'q3', 'q5', 'q6', 'q7', 'q8']) if (!used.has(k)) return k;
+  };
+  draw();
+  app.onclick = async (e) => {
+    const b = e.target.closest('[data-ed]');
+    if (!b) return;
+    e.preventDefault();
+    const act = b.dataset.ed;
+    if (act !== 'back') collect();
+    const c = m.cfg;
+    if (act === 'addFact') c.scenario.facts.push({ figure: '', unit: '', text: '' });
+    if (act === 'delFact') c.scenario.facts.splice(Number(b.dataset.k), 1);
+    if (act === 'addGroup') {
+      let n = c.groups.length + 1;
+      while (c.groups.some((g) => g.id === 'g' + n)) n++;
+      c.groups.push({ id: 'g' + n, name: '' });
+    }
+    if (act === 'delGroup') c.groups.splice(Number(b.dataset.k), 1);
+    if (act === 'addQ') c.questions.push({ key: nextKey(), title: '', hint: 'Une réponse par ligne' });
+    if (act === 'delQ') c.questions.splice(Number(b.dataset.k), 1);
+    if (act === 'back') { location.hash = '#/'; return; }
+    if (act === 'export') {
+      const blob = new Blob([JSON.stringify({ format: 'consensio-model', version: 1, name: m.name, config: c }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `modele-${slug(m.name) || 'atelier'}.json`;
+      a.click();
+      return;
+    }
+    if (act === 'remove') {
+      if (!confirm('Supprimer ce modèle de cet ordinateur ?')) return;
+      writeJson(MODELS, models().filter((x) => x.id !== m.id));
+      location.hash = '#/';
+      return;
+    }
+    if (act === 'save') {
+      if (!valid()) return;
+      save();
+      toast('Modèle enregistré sur cet ordinateur');
+    }
+    if (act === 'launch') {
+      if (!valid()) return;
+      save();
+      try {
+        await createWorkshop(c, { duration: RULES.defaultDuration, rating: RULES.ratingDuration, rehearsal: store.mode === 'local', ai: true, async: false });
+      } catch (err) {
+        toast('Impossible de créer l’atelier : ' + (err.message || err));
+      }
+      return;
+    }
+    draw();
+  };
+  app.onchange = async (e) => {
+    if (e.target.name === 'measures') { collect(); draw(); }
+    if (e.target.matches('[data-ed-import]')) {
+      try {
+        const data = JSON.parse(await e.target.files[0].text());
+        const c = data.config;
+        if (!c?.scenario || !Array.isArray(c.groups) || !c.groups.length) throw new Error('fichier non reconnu');
+        m.name = String(data.name || 'Modèle importé').slice(0, 60);
+        m.cfg = { ...BLANK_CONFIG, ...c, example: !!c.example };
+        draw();
+        toast('Modèle importé, pensez à l’enregistrer');
+      } catch (err) {
+        toast('Import impossible : ' + (err.message || err));
+      }
+    }
+  };
 }
 
 function newCode() {
@@ -107,7 +342,9 @@ async function openSession(c) {
   }
   code = c;
   state = row.state;
+  applyConfig(state.config);
   localStorage.setItem(SAVED, c);
+  if (!historyList().some((h) => h.code === c)) remember({ code: c, title: SCENARIO.company || 'Atelier', created: Date.now(), mode: state.settings?.async ? 'asynchrone' : 'en direct' });
   await refreshAll();
   loadAi();
   store.subscribe(code, onEvent);
@@ -178,8 +415,23 @@ function queueRender() {
 // Écriture de l'état : la dernière version est renvoyée jusqu'à ce que le serveur l'accepte
 let pushing = false;
 let dirty = false;
+const PHASE_LOG = {
+  lobby: () => 'Inscriptions ouvertes',
+  question: (r) => `Tour ${r} ouvert`,
+  results: (r) => `Résultats du tour ${r} présentés`,
+  consolidate: () => 'Consolidation de la liste des risques',
+  evaluate: () => 'Évaluation ISO 31000 des risques',
+  final: () => 'Résultat final présenté',
+  quiz: () => 'Quiz lancé',
+};
+
 async function setState(patch) {
   if (passive) return;
+  // Journal automatique des grandes étapes, avec l'heure, pour le rapport
+  if (patch.phase && patch.phase !== state.phase && !patch.journal && PHASE_LOG[patch.phase]) {
+    const r = patch.round ?? state.round;
+    if (!(patch.phase === 'question' && state.phase === 'question' && r === state.round)) patch = { ...patch, journal: journalAdd(PHASE_LOG[patch.phase](r)) };
+  }
   state = { ...state, ...patch, sentAt: Date.now() };
   render();
   dirty = true;
@@ -231,7 +483,7 @@ function round1Analysis() {
   const ans = answersOf(1);
   const ppl = people();
   const byQuestion = {};
-  const useAi = ai?.status === 'ok';
+  const useAi = aiOn() && ai?.status === 'ok';
   ROUND1_QUESTIONS.forEach((q) => {
     const rows = ans.filter((a) => a.qkey === q.key);
     byQuestion[q.key] = useAi ? aiOpen(q.key, rows, ppl) : analyzeOpen(rows, ppl);
@@ -260,7 +512,11 @@ function saveAi() {
   } catch {}
 }
 
+// Bouton IA : désactivée, aucune réponse ne quitte la plateforme, le regroupement se fait par mots-clés
+const aiOn = () => state?.settings?.ai !== false;
+
 async function runAi() {
+  if (!aiOn()) return;
   const ppl = people();
   const refs = [];
   const lines = [];
@@ -368,7 +624,13 @@ function aiCandidates(q1) {
 }
 
 function aiBadge() {
-  if (!ai) return '';
+  const toggle = `<button class="ai-toggle ${aiOn() ? 'on' : ''}" data-act="toggleAi" title="Activer ou désactiver le regroupement par l’IA">${icon('sparkle')}IA ${aiOn() ? 'activée' : 'désactivée'}</button>`;
+  if (!aiOn()) return toggle + `<span class="ai-badge">Regroupement par mots-clés</span>`;
+  if (!ai) return toggle;
+  return toggle + aiBadgeState();
+}
+
+function aiBadgeState() {
   if (ai.status === 'pending') return `<span class="ai-badge pending"><i class="spin"></i>Analyse par l’IA en cours…</span>`;
   if (ai.status === 'ok') return `<span class="ai-badge ok">${icon('check')}Regroupé par l’IA${ai.model ? ` · ${esc(ai.model)}` : ''}</span>`;
   return `<span class="ai-badge error" title="${esc(ai.message)}">IA indisponible, regroupement par mots-clés</span>`;
@@ -479,7 +741,7 @@ function topbar() {
   const steps = STEPS.map((s, i) => `<li class="${i < cur ? 'done' : i === cur ? 'now' : ''}"><span>${s.label}</span></li>`).join('');
   return `
   <header class="topbar">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><span class="name">${esc(SCENARIO.company)}</span><span class="sub">Atelier Delphi</span></div>
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span class="name">${esc(SCENARIO.company)}</span><span class="sub">${esc(PRODUCT.name)}</span></div>
     <ol class="ruler" aria-label="Étapes de la méthode">${steps}</ol>
     <div class="session">
       ${state.settings?.simulation ? `<span class="sim-tag">Simulation</span><button class="icon-btn sim-phone-btn" data-act="togglePhone" title="Vue étudiant">${icon('smartphone')}</button>` : ''}
@@ -596,7 +858,7 @@ function scenarioStage() {
       <p class="lead ink">${esc(SCENARIO.stake)}</p>
     </div>
     <ul class="facts">${facts}</ul>
-    <figure class="timeline">${timelineSvg()}<figcaption>Il reste 4 semaines entre l’arrivée des machines et le démarrage pour installer, régler, former et passer l’audit</figcaption></figure>
+    ${IS_EXAMPLE ? `<figure class="timeline">${timelineSvg()}<figcaption>Il reste 4 semaines entre l’arrivée des machines et le démarrage pour installer, régler, former et passer l’audit</figcaption></figure>` : ''}
   </section>`;
 }
 
@@ -691,7 +953,39 @@ function lobbyPeople(seen = null) {
 }
 
 // Question en cours
+// Tour en autonomie : avancement par question et par participant
+function asyncProgress() {
+  const qs = questionsFor(state.round);
+  const total = participants.size;
+  const rows = answersOf(state.round);
+  const required = qs.filter((q) => !q.optional);
+  const doneAll = [...participants.keys()].filter((id) => required.every((q) => answers.has(`${id}|${state.round}|${q.key}`))).length;
+  return `
+  <div class="async-prog">
+    <div class="async-head"><b class="num">${doneAll}</b><span>sur <b class="num">${total}</b> participants ont répondu à tout le tour</span></div>
+    <ol class="async-list">${qs.map((q) => {
+      const n = rows.filter((a) => a.qkey === q.key).length;
+      return `<li><span class="aq-title">${esc(q.title)}${q.optional ? ' <span class="muted">· facultatif</span>' : ''}</span>
+        <span class="aq-bar"><i style="width:${total ? (n / total) * 100 : 0}%"></i></span><span class="num aq-n">${n}/${total}</span></li>`;
+    }).join('')}</ol>
+  </div>`;
+}
+
+function asyncStage() {
+  return `
+  <section class="question async enter">
+    <div class="q-main">
+      <p class="eyebrow">Tour ${state.round} · ${roundName(state.round)} · en autonomie</p>
+      <h1 class="q-title">Chacun répond à son rythme sur son téléphone</h1>
+      <p class="q-hint">Les participants peuvent rejoindre avec le code <b class="num">${esc(code)}</b> et reprendre plus tard. Clôturez le tour quand vous avez assez de réponses.</p>
+      <div class="live" data-live>${asyncProgress()}</div>
+    </div>
+    <div class="q-side qr-side">${qrSvg(joinUrl())}<span class="muted small">${esc(joinUrl().replace(/^https?:\/\//, ''))}</span></div>
+  </section>`;
+}
+
 function questionStage() {
+  if (state.async) return asyncStage();
   const qs = questionsFor(state.round);
   const q = qs[state.qIndex];
   if (!q) return '';
@@ -735,6 +1029,7 @@ function medianBoard(fb) {
 }
 
 function liveAnalysis() {
+  if (state.async) return asyncProgress();
   const qs = questionsFor(state.round);
   const q = qs[state.qIndex];
   if (!q) return '';
@@ -1157,7 +1452,7 @@ function finalStage() {
   <section class="final enter">
     <header class="res-head">
       <p class="eyebrow">Résultat de la consultation Delphi</p>
-      <h2>Liste hiérarchisée des risques du lancement de la ligne</h2>
+      <h2>Liste hiérarchisée des risques ${IS_EXAMPLE ? 'du lancement de la ligne' : '· ' + esc(SCENARIO.company)}</h2>
       <p class="muted num">${rounds} tours · ${participants.size} participants · consensus sur ${ok} risque${ok > 1 ? 's' : ''} sur ${res.length}</p>
     </header>
     <div class="res-grid wide-left">
@@ -1177,6 +1472,11 @@ function finalStage() {
       </div>
       <div class="side-stack">
         <div class="panel matrix-panel small-matrix">${matrixSvg(res)}</div>
+        ${(state.notRetained || []).length ? `<div class="panel watch">
+          <h3>Non retenus pour la notation · à surveiller</h3>
+          <ul>${state.notRetained.map((t) => `<li><span>${esc(t.label)}</span><span class="muted num">×${t.count}</span></li>`).join('')}</ul>
+          <p class="muted small">Identifiés au tour 1 mais moins cités. Ils restent dans le rapport et le registre.</p>
+        </div>` : ''}
       </div>
     </div>
   </section>`;
@@ -1200,7 +1500,9 @@ function controls() {
       const qs = questionsFor(state.round);
       const last = state.qIndex >= qs.length - 1;
       const paused = state.timer?.pausedLeft != null;
-      right = `${b('addTime', '+30 s', 'ghost')}${b('pause', paused ? 'Reprendre' : 'Pause', '', paused ? 'play' : 'pause')}${b('next', last ? 'Clore le tour' : state.round === 1 ? 'Question suivante' : 'Risque suivant', 'primary', 'skip')}`;
+      right = state.async
+        ? b('closeAsync', 'Clore le tour et voir les résultats', 'primary', 'arrow-right')
+        : `${b('addTime', '+30 s', 'ghost')}${b('pause', paused ? 'Reprendre' : 'Pause', '', paused ? 'play' : 'pause')}${b('next', last ? 'Clore le tour' : state.round === 1 ? 'Question suivante' : 'Risque suivant', 'primary', 'skip')}`;
       break;
     }
     case 'interlude':
@@ -1232,7 +1534,7 @@ function controls() {
       right = `${b('backRatings', 'Revoir les résultats', 'ghost')}${b('toFinal', 'Valider l’évaluation', 'primary', 'arrow-right')}`;
       break;
     case 'final':
-      right = `${b('backEvaluate', 'Revoir l’évaluation', 'ghost')}` + `${b('newSession', 'Nouvelle session', 'ghost', 'rotate')}${b('print', 'Imprimer', '', 'printer')}${b('csv', 'Exporter en CSV', '', 'download')}${b('startQuiz', 'Lancer le quiz', 'primary', 'arrow-right')}`;
+      right = `${b('backEvaluate', 'Revoir l’évaluation', 'ghost')}${b('deleteWorkshop', 'Supprimer l’atelier', 'ghost', 'trash')}${b('newSession', 'Nouvel atelier', 'ghost', 'rotate')}${b('csv', 'Registre (Excel)', '', 'download')}${b('report', 'Rapport PDF', '', 'file')}${b('startQuiz', 'Lancer le quiz', 'primary', 'arrow-right')}`;
       break;
     case 'quiz': {
       const z = state.quiz;
@@ -1260,16 +1562,34 @@ const actions = {
     if (state.settings?.simulation) trickleBots();
   },
   simulate: async () => {
-    const settings = { duration: 40, rating: 25, rehearsal: true, simulation: true };
-    const c = newCode();
-    const initial = { phase: 'scenario', round: 0, qIndex: 0, timer: null, risks: [], roundRisks: {}, feedback: {}, resultIndex: 0, settings, sentAt: Date.now() };
     try {
-      await store.createSession(c, initial);
-      location.hash = '#/host/' + c;
+      await createWorkshop(EXAMPLE_CONFIG, { duration: 40, rating: 25, rehearsal: true, simulation: true, ai: true });
     } catch (err) {
-      renderLanding('Impossible de créer la simulation : ' + (err.message || err));
+      renderLanding('Impossible de lancer la démo : ' + (err.message || err));
     }
   },
+  editModel: () => {
+    const sel = app.querySelector('select[name=model]');
+    location.hash = '#/edit/' + (sel?.value || 'example');
+  },
+  newModel: () => { location.hash = '#/edit/new'; },
+  openHist: (el) => { location.hash = '#/host/' + el.dataset.code; },
+  forgetHist: (el) => {
+    writeJson(HISTORY, historyList().filter((h) => h.code !== el.dataset.code));
+    renderLanding();
+  },
+  copyResume: async (el) => {
+    const k = getHostKey(el.dataset.code);
+    if (!k) return toast('La clé d’animateur de cet atelier n’est pas sur cet ordinateur');
+    const url = `${location.href.split('#')[0]}#/host/${el.dataset.code}/${k}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Lien de reprise copié · à n’envoyer qu’à un co-animateur');
+    } catch {
+      prompt('Lien de reprise (à garder secret)', url);
+    }
+  },
+  privacy: () => openPrivacy(),
   togglePhone: () => togglePhone(),
   startQuiz: () => {
     clearBots();
@@ -1281,11 +1601,8 @@ const actions = {
     setState({ phase: state.quizFrom?.phase || 'final', round: state.quizFrom?.round ?? 3, timer: null });
   },
   quizOnly: async () => {
-    const settings = { duration: 180, rating: 90, rehearsal: false, quizOnly: true };
-    const c = newCode();
     try {
-      await store.createSession(c, { phase: 'lobby', round: 0, qIndex: 0, timer: null, risks: [], roundRisks: {}, feedback: {}, resultIndex: 0, settings, sentAt: Date.now() });
-      location.hash = '#/host/' + c;
+      await createWorkshop(EXAMPLE_CONFIG, { duration: 180, rating: 90, rehearsal: false, quizOnly: true }, 'lobby');
     } catch (err) {
       renderLanding('Impossible de créer le quiz : ' + (err.message || err));
     }
@@ -1315,6 +1632,21 @@ const actions = {
     setState({ resultIndex: Math.min(count - 1, state.resultIndex + 1) });
   },
   rerunAi: () => runAi(),
+  closeAsync: async () => {
+    clearBots();
+    await refreshAll();
+    if (state.round === 1) setTimeout(runAi, 300);
+    firedFor = null;
+    setState({ phase: 'results', resultIndex: 0, timer: null, journal: journalAdd(`Tour ${state.round} clôturé · ${answersOf(state.round).length} réponses`) });
+  },
+  toggleAi: () => {
+    const on = !aiOn();
+    // La consolidation se recalcule avec la nouvelle source de regroupement
+    consolidation = null;
+    setState({ settings: { ...state.settings, ai: on } });
+    toast(on ? 'IA activée · les réponses du tour 1 sont envoyées au service d’IA pour être regroupées' : 'IA désactivée · aucune réponse n’est envoyée à un service externe');
+    if (on && state.round >= 1 && (!ai || ai.status !== 'ok')) setTimeout(runAi, 300);
+  },
   toConsolidate: () => {
     consolidation = null;
     ensureConsolidation();
@@ -1346,7 +1678,12 @@ const actions = {
       return true;
     });
     if (!risks.length) return;
-    startQuestion(2, 0, { risks, roundRisks: { 2: risks.map((r) => r.id) }, feedback: {} });
+    // Risques identifiés mais non retenus pour la notation : gardés pour le rapport, à surveiller
+    const kept = new Set(risks.map((r) => normalize(r.label)));
+    const notRetained = c.list.filter((t) => !c.selected.has(t.id) && !kept.has(normalize(t.label)))
+      .map((t) => ({ label: t.label, count: t.count, depts: t.depts || [] }));
+    const identified = c.list.length + c.custom.length;
+    startQuestion(2, 0, { risks, notRetained, identified, roundRisks: { 2: risks.map((r) => r.id) }, feedback: {} });
   },
   nextRound: () => {
     const r = state.round;
@@ -1372,6 +1709,21 @@ const actions = {
   toFinal: () => setState({ phase: 'final', timer: null }),
   csv: exportCsv,
   print: () => window.print(),
+  report: () => openReport(),
+  deleteWorkshop: async () => {
+    if (!confirm('Supprimer définitivement cet atelier et toutes ses données (participants, réponses, résultats) ? Exportez le rapport avant si vous en avez besoin. Cette action est irréversible.')) return;
+    try {
+      await store.deleteSession(code);
+      writeJson(HISTORY, historyList().filter((h) => h.code !== code));
+      localStorage.removeItem(SAVED);
+      localStorage.removeItem('delphi-ai:' + code);
+      localStorage.removeItem('delphi-consol:' + code);
+      location.hash = '#/';
+      location.reload();
+    } catch (err) {
+      toast('Suppression impossible : ' + (err.message || err));
+    }
+  },
   newSession: () => {
     if (!confirm('Créer une nouvelle session ? La session actuelle reste enregistrée.')) return;
     localStorage.removeItem(SAVED);
@@ -1394,6 +1746,13 @@ function addCustom(label) {
 }
 
 function startQuestion(round, qIndex, extra = {}) {
+  if (state.settings?.async) {
+    // En autonomie : pas de compte à rebours, toutes les questions du tour sont ouvertes en même temps
+    firedFor = null;
+    setState({ ...extra, phase: 'question', round, qIndex: 0, async: true, resultIndex: 0, timer: null, journal: journalAdd(`Tour ${round} ouvert en autonomie`) });
+    scheduleBotsAsync();
+    return;
+  }
   const tmp = { ...state, ...extra, round };
   const duration = round === 1 ? tmp.settings.duration : tmp.settings.rating;
   firedFor = null;
@@ -1457,11 +1816,12 @@ function exportCsv() {
   const res = finalResults().sort((a, b) => Number(decisionOf(a).id.slice(1)) - Number(decisionOf(b).id.slice(1)) || b.crit - a.crit);
   const head = ['Rang', 'Risque', 'Probabilité médiane', 'Gravité médiane', 'Criticité', 'Priorité', 'Décision', 'Prudence', 'Accord', 'Consensus', 'Dernier tour', 'Mesures proposées'];
   const rows = res.map((x, i) => [i + 1, x.label, fmt(x.p.median), fmt(x.i.median), fmt(x.crit), decisionOf(x).label, decisionOf(x).action, isPrudent(x) ? 'Oui (3e quartile)' : '', pct(x.agreement), x.consensus ? 'Oui' : 'Non', x.lastRound, x.top.map((m) => m.text).join(' | ')]);
-  const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const watch = (state.notRetained || []).map((t) => ['', t.label, '', '', '', 'Non retenu', 'À surveiller', '', '', '', 1, `Cité ${t.count} fois au tour 1`]);
+  const csv = [head, ...rows, ...watch].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `delphi-${code}-resultats.csv`;
+  a.download = `registre-risques-${slug(SCENARIO.company) || code}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -1542,6 +1902,27 @@ function clearBots() {
   botTimers = [];
 }
 
+function scheduleBotsAsync() {
+  clearBots();
+  if (!state.settings?.rehearsal) return;
+  const round = state.round;
+  const qs = questionsFor(round);
+  for (const p of [...participants.values()].filter((x) => x.bot)) {
+    let t = 800 + Math.random() * 3000;
+    for (const q of qs) {
+      t += 600 + Math.random() * 2200;
+      if (answers.has(`${p.id}|${round}|${q.key}`)) continue;
+      botTimers.push(setTimeout(() => {
+        if (state.phase !== 'question' || state.round !== round) return;
+        const row = { participant_id: p.id, round, qkey: q.key, payload: botPayload(p, round, q, round >= 3 && Math.random() < 0.3) };
+        answers.set(akey(row), row);
+        renderLive();
+        store.hostAnswers(code, [row]).catch(() => {});
+      }, t));
+    }
+  }
+}
+
 function scheduleBots() {
   clearBots();
   if (!state.settings?.rehearsal) return;
@@ -1564,13 +1945,21 @@ function scheduleBots() {
   }
 }
 
+// Atelier personnalisé : les participants fictifs reprennent les réponses de l'exemple, groupe par groupe
+function botLines(p) {
+  if (BOT_LINES[p.dept]) return BOT_LINES[p.dept];
+  const all = Object.values(BOT_LINES);
+  return all[Math.max(0, DEPARTMENTS.findIndex((d) => d.id === p.dept)) % all.length];
+}
+
 function botPayload(p, round, q, stubborn = false) {
   if (round === 1) {
-    const lines = shuffle(BOT_LINES[p.dept][q.key]).slice(0, 1 + Math.floor(Math.random() * (q.key === 'q4' ? 2 : 3)));
+    const src = botLines(p);
+    const lines = shuffle(src[q.key] || src.q2).slice(0, 1 + Math.floor(Math.random() * (q.key === 'q4' ? 2 : 3)));
     return { text: lines.join('\n') };
   }
   const [tp, ti] = TRUTH[q.key] || [2 + (q.key.length % 3), 3];
-  const own = (BOT_LINES[p.dept].q1 || []).some((l) => matchThemes(l).includes(q.key));
+  const own = (botLines(p).q1 || []).some((l) => matchThemes(l).includes(q.key));
   const noise = () => pick([-2, -1, -1, 0, 0, 0, 0, 1, 1, 2]);
   if (round === 2) {
     const out = { p: clamp(tp + noise()), i: clamp(ti + noise() + (own ? 1 : 0)) };
@@ -1823,4 +2212,151 @@ function quizStage() {
     <h1>Podium</h1>
     <div class="podium">${step(b, 2, 'p2')}${step(a, 1, 'p1')}${step(c, 3, 'p3')}</div>
   </section>`;
+}
+
+
+// ---------- Journal de l'atelier (repris dans le rapport) ----------
+function journalAdd(e) {
+  return [...(state.journal || []), { t: Date.now(), e }].slice(-200);
+}
+
+
+// ---------- Rapport d'atelier (aligné ISO 31000), imprimable en PDF ----------
+
+function openReport() {
+  const res = finalResults().sort((a, b) => Number(decisionOf(a).id.slice(1)) - Number(decisionOf(b).id.slice(1)) || b.crit - a.crit);
+  const date = new Date();
+  const fmtD = (t) => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const rounds = ratingRounds();
+  const ok = res.filter((x) => x.consensus).length;
+  const p1 = res.filter((x) => decisionOf(x).id === 'p1');
+  const groups = DEPARTMENTS.map((d) => ({ d, n: [...participants.values()].filter((p) => p.dept === d.id).length })).filter((g) => g.n);
+  const respondents = (r) => new Set(answersOf(r).map((a) => a.participant_id)).size;
+  const divergent = res.filter((x) => !x.consensus);
+  const allRounds = [1, ...rounds];
+  const html = `
+  <div class="report-bar"><span>${esc(PRODUCT.name)} · aperçu du rapport</span><span class="spacer"></span>
+    <button class="btn primary" data-rep="print">${icon('printer')}Enregistrer en PDF</button><button class="btn" data-rep="close">Fermer</button></div>
+  <article class="report">
+    <header class="rep-cover">
+      <p class="rep-kicker">${esc(PRODUCT.name)} · Rapport d’atelier Delphi</p>
+      <h1>${esc(SCENARIO.company)}</h1>
+      <p class="rep-sub">${esc(SCENARIO.place)}</p>
+      <dl class="rep-meta">
+        <div><dt>Date</dt><dd>${fmtD(date)}</dd></div>
+        <div><dt>Atelier</dt><dd>${esc(code)} · ${state.settings?.async ? 'en autonomie' : 'en direct'}</dd></div>
+        <div><dt>Participants</dt><dd>${participants.size} · ${groups.length} groupes</dd></div>
+        <div><dt>Référentiel</dt><dd>ISO 31000:2018 · appréciation du risque</dd></div>
+      </dl>
+    </header>
+
+    <section><h2>1. Synthèse</h2>
+      <ul class="rep-kpis">
+        <li><b>${state.identified ?? res.length + (state.notRetained || []).length}</b><span>risques identifiés</span></li>
+        <li><b>${res.length}</b><span>risques notés</span></li>
+        <li><b>${Math.max(1, ...rounds)}</b><span>tours</span></li>
+        <li><b>${ok}/${res.length}</b><span>avec consensus</span></li>
+        <li><b>${p1.length}</b><span>en priorité 1</span></li>
+      </ul>
+      <p>${p1.length ? `Les risques à traiter en priorité sont : ${p1.slice(0, 5).map((x) => `<b>${esc(x.label)}</b>`).join(', ')}.` : 'Aucun risque n’est classé en priorité 1.'}
+      ${divergent.length ? ` ${divergent.length} risque${divergent.length > 1 ? 's restent' : ' reste'} sans consensus : ${divergent.length > 1 ? 'ils sont évalués' : 'il est évalué'} par prudence au 3e quartile des notes.` : ' Le groupe a atteint un consensus sur tous les risques notés.'}</p>
+    </section>
+
+    <section><h2>2. Contexte</h2>
+      ${SCENARIO.lead ? `<p>${esc(SCENARIO.lead)}</p>` : ''}${SCENARIO.stake ? `<p>${esc(SCENARIO.stake)}</p>` : ''}
+      ${SCENARIO.facts.length ? `<ul class="rep-facts">${SCENARIO.facts.map((f) => `<li><b>${esc(f.figure)} ${esc(f.unit)}</b> ${esc(f.text)}</li>`).join('')}</ul>` : ''}
+    </section>
+
+    <section><h2>3. Méthode et règles appliquées</h2>
+      <ul>
+        <li><b>Méthode Delphi</b> : consultation anonyme et itérative d’un groupe, avec une synthèse statistique et les arguments anonymes communiqués entre les tours.</li>
+        <li><b>ISO 31000</b> : appréciation du risque = identification (tour 1), analyse (tours de notation en probabilité × gravité) et évaluation (comparaison aux critères de priorité).</li>
+        <li><b>Échelles</b> : probabilité et gravité de 1 à 5. La médiane du groupe est arrondie à la note supérieure lorsqu’elle tombe entre deux notes. Criticité = P × G.</li>
+        <li><b>Consensus</b> : au moins ${Math.round(RULES.consensusShare * 100)} % des avis à ±1 point de la médiane, en probabilité et en gravité. Arrêt au consensus ou à la stabilisation des réponses.</li>
+        <li><b>Principe de prudence</b> : un risque sans consensus est évalué au 3e quartile des notes.</li>
+        <li><b>Regroupement des réponses</b> : ${aiOn() ? 'assisté par l’IA, validé par l’animateur' : 'par mots-clés et à l’identique, sans service d’IA externe'}. ${RULES.maxRisks} risques au plus sont retenus pour la notation.</li>
+      </ul>
+    </section>
+
+    <section><h2>4. Participation</h2>
+      <table class="rep-table"><thead><tr><th>Groupe</th><th class="r">Participants</th></tr></thead>
+        <tbody>${groups.map((g) => `<tr><td>${esc(g.d.name)}</td><td class="r">${g.n}</td></tr>`).join('')}</tbody></table>
+      <table class="rep-table"><thead><tr><th>Tour</th><th class="r">Répondants</th><th class="r">Taux</th></tr></thead>
+        <tbody>${allRounds.map((r) => `<tr><td>Tour ${r} · ${roundName(r)}</td><td class="r">${respondents(r)}</td><td class="r">${participants.size ? Math.round((respondents(r) / participants.size) * 100) : 0} %</td></tr>`).join('')}</tbody></table>
+      <p class="rep-note">Les réponses sont anonymes : ce rapport ne permet pas de savoir qui a répondu quoi.</p>
+    </section>
+
+    <section><h2>5. Matrice des risques</h2>
+      <div class="rep-matrix">${matrixSvg(res)}</div>
+    </section>
+
+    <section><h2>6. Registre des risques</h2>
+      <table class="rep-table reg"><thead><tr><th>#</th><th>Risque</th><th class="r">P</th><th class="r">G</th><th class="r">Criticité</th><th>Priorité · traitement</th><th class="r">Accord</th><th>Consensus</th></tr></thead>
+        <tbody>${res.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.label)}</td><td class="r">${fmt(x.p.median)}</td><td class="r">${fmt(x.i.median)}</td><td class="r"><b>${fmt(x.crit)}</b></td>
+          <td><span class="rep-prio ${decisionOf(x).id}">${decisionOf(x).label}</span> ${esc(decisionOf(x).action)}${isPrudent(x) ? ' · prudence' : ''}</td>
+          <td class="r">${pct(x.agreement)}</td><td>${x.consensus ? 'Oui' : 'Non'} · tour ${x.lastRound}</td></tr>`).join('')}</tbody></table>
+      ${(state.notRetained || []).length ? `<h3>Risques identifiés non retenus pour la notation · à surveiller</h3>
+        <ul class="rep-watch">${state.notRetained.map((t) => `<li>${esc(t.label)} <span class="muted">· cité ${t.count} fois</span></li>`).join('')}</ul>` : ''}
+    </section>
+
+    ${divergent.length ? `<section><h2>7. Points de divergence</h2>
+      ${divergent.map((x) => {
+        const pos = positionsOf(x);
+        const side = (c, label) => (c ? `<li><b>${label}</b> · ${c.n} avis · P ${fmt(c.p)} · G ${fmt(c.i)}${c.why ? ` · « ${esc(c.why)} »` : ''}</li>` : '');
+        return `<div class="rep-div"><h3>${esc(x.label)}</h3><ul>${side(pos.low, 'Avis plus bas')}${side(pos.high, 'Avis plus haut')}</ul></div>`;
+      }).join('')}
+    </section>` : ''}
+
+    <section><h2>${divergent.length ? 8 : 7}. Mesures de maîtrise proposées</h2>
+      ${res.some((x) => x.top.length) ? res.filter((x) => x.top.length).map((x) => `<div class="rep-div"><h3>${esc(x.label)}</h3><ul>${x.top.map((m) => `<li>${esc(m.text)}${m.count > 1 ? ` <span class="muted">· proposée ${m.count} fois</span>` : ''}</li>`).join('')}</ul></div>`).join('') : ''}
+      ${(() => {
+        // Mesures du tour 1 qui n'ont pas pu être rattachées à un risque précis : listées telles quelles, regroupées à l'identique
+        if (res.some((x) => x.top.length)) return '';
+        const g = analyzeOpen(answersOf(1).filter((a) => a.qkey === 'q4'), people());
+        const items = [...g.themes.map((t) => ({ text: t.label, n: t.count })), ...g.other.map((o) => ({ text: o.text, n: 1 }))].slice(0, 25);
+        return items.length ? `<p class="rep-note">Mesures proposées au tour 1, non rattachées à un risque précis :</p><ul>${items.map((m) => `<li>${esc(m.text)}${m.n > 1 ? ` <span class="muted">· proposée ${m.n} fois</span>` : ''}</li>`).join('')}</ul>` : '<p>Aucune mesure n’a été proposée par les participants.</p>';
+      })()}
+    </section>
+
+    <section><h2>${divergent.length ? 9 : 8}. Journal de l’atelier</h2>
+      <ol class="rep-log">${(state.journal || []).map((j) => `<li><time>${fmtD(j.t)}</time> ${esc(j.e)}</li>`).join('')}</ol>
+    </section>
+
+    <section class="rep-limits"><h2>Limites</h2>
+      <p>Un consensus traduit l’accord des participants, pas la preuve que l’estimation est exacte. Les résultats dépendent de la composition du groupe et de l’information disponible le jour de l’atelier ; ils sont à réviser lors de la surveillance et de la revue des risques.</p>
+    </section>
+    <footer class="rep-foot">Généré par ${esc(PRODUCT.name)} le ${fmtD(date)} · atelier ${esc(code)}</footer>
+  </article>`;
+  const el = document.createElement('div');
+  el.className = 'report-view';
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  document.body.classList.add('has-report');
+  el.querySelector('[data-rep="print"]').addEventListener('click', () => {
+    const t = document.title;
+    document.title = `Rapport Delphi · ${SCENARIO.company} · ${date.toLocaleDateString('fr-FR')}`;
+    window.print();
+    document.title = t;
+  });
+  el.querySelector('[data-rep="close"]').addEventListener('click', () => { el.remove(); document.body.classList.remove('has-report'); });
+}
+
+// ---------- Confidentialité ----------
+
+function openPrivacy() {
+  const el = document.createElement('div');
+  el.className = 'qr-zoom privacy-modal';
+  el.innerHTML = `<div class="card privacy-card">
+    <h2>${icon('shield')} Confidentialité et données</h2>
+    <ul class="privacy-list">
+      <li><b>Données collectées</b> : prénom et groupe de chaque participant, ses réponses et notes, l’heure de ses réponses.</li>
+      <li><b>Anonymat</b> : les écrans et le rapport ne montrent jamais qui a répondu quoi. Le prénom sert au suivi de la participation et au classement du quiz.</li>
+      <li><b>Accès</b> : seuls l’animateur (clé d’animateur) et chaque téléphone (secret personnel) peuvent écrire. Personne ne peut modifier la réponse d’un autre.</li>
+      <li><b>IA</b> : désactivable à tout moment. Activée, elle reçoit seulement les textes du tour 1, sans prénom ni groupe, pour les regrouper.</li>
+      <li><b>Conservation et effacement</b> : l’animateur peut supprimer un atelier et toutes ses données depuis l’écran de résultat. Les données ne sont jamais vendues ni réutilisées.</li>
+      <li><b>Cadre</b> : conçu pour respecter la loi 09-08 (Maroc) et le RGPD. Version prototype : la déclaration auprès de la CNDP et le contrat de sous-traitance seront faits avant la commercialisation.</li>
+    </ul>
+    <button class="btn primary" data-close>Fermer</button></div>`;
+  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+  document.body.appendChild(el);
 }

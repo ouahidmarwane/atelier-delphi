@@ -1,5 +1,5 @@
 // Analyse des réponses en temps réel : thèmes, doublons, statistiques et constats.
-import { THEMES, themeById, deptById, RULES, priorityOf, decisionById, DEPARTMENTS } from './content.js?v=202611221833';
+import { THEMES, themeById, deptById, RULES, priorityOf, decisionById, DEPARTMENTS, CONFIG_VERSION } from './content.js?v=202612022217';
 
 export function normalize(text) {
   return ' ' + String(text || '')
@@ -44,10 +44,11 @@ function has(norm, words, stem) {
 // Mémoïsé : l'analyse en direct relit les mêmes réponses à chaque nouvelle réponse reçue
 const themeCache = new Map();
 export function matchThemes(line) {
-  if (themeCache.has(line)) return themeCache.get(line);
+  const key = CONFIG_VERSION + '|' + line;
+  if (themeCache.has(key)) return themeCache.get(key);
   const out = matchThemesRaw(line);
   if (themeCache.size > 5000) themeCache.clear();
-  themeCache.set(line, out);
+  themeCache.set(key, out);
   return out;
 }
 
@@ -81,7 +82,13 @@ export function analyzeOpen(answers, people) {
     for (const line of splitLines(a.payload?.text)) {
       lines++;
       respondents.add(a.participant_id);
-      const ids = matchThemes(line);
+      let ids = matchThemes(line);
+      // Atelier sans catalogue de mots-clés : les réponses identiques (à la casse et aux accents près) sont regroupées
+      if (!ids.length && !THEMES.length) {
+        const k = 'txt-' + normalize(line).trim().replace(/ /g, '-').slice(0, 60);
+        if (!themes.has(k)) themes.set(k, { id: k, label: line.charAt(0).toUpperCase() + line.slice(1), count: 0, people: new Set(), depts: new Set(), samples: [] });
+        ids = [k];
+      }
       if (!ids.length) { other.push({ text: line, dept }); continue; }
       for (const id of ids) {
         if (!themes.has(id)) themes.set(id, { id, label: themeById[id].label, count: 0, people: new Set(), depts: new Set(), samples: [] });

@@ -1,9 +1,9 @@
 // Écran téléphone : l'étudiant rejoint, puis répond à chaque question du tour en cours.
-import { SCENARIO, DEPARTMENTS, deptById, ROUND1_QUESTIONS, SCALES, RULES, roundName, QUIZ, QUIZ_COLORS, quizShape, quizRight, quizMask, quizPicked } from './content.js?v=202611221833';
-import { fmt } from './analysis.js?v=202611221833';
-import { icon, esc, mmss } from './ui.js?v=202611221833';
-import { uid } from './store.js?v=202611221833';
-import { ambient, ripples, spotlight, vibrate, keepAwake } from './fx.js?v=202611221833';
+import { applyConfig, PRODUCT, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, ROUND1_QUESTIONS, SCALES, RULES, roundName, QUIZ, QUIZ_COLORS, quizShape, quizRight, quizMask, quizPicked } from './content.js?v=202612022217';
+import { fmt } from './analysis.js?v=202612022217';
+import { icon, esc, mmss } from './ui.js?v=202612022217';
+import { uid } from './store.js?v=202612022217';
+import { ambient, ripples, spotlight, vibrate, keepAwake } from './fx.js?v=202612022217';
 
 const app = document.getElementById('app');
 let store;
@@ -34,6 +34,7 @@ async function open(c) {
   if (!row) return renderCodeForm(`Aucune session avec le code ${c}`);
   code = c;
   state = row.state;
+  syncConfig(state);
   try {
     me = JSON.parse(localStorage.getItem(meKey(code)));
   } catch {
@@ -68,6 +69,7 @@ function applyState(next) {
   lastSent = next.sentAt || lastSent;
   const changed = JSON.stringify(next) !== JSON.stringify(state);
   state = next;
+  syncConfig(state);
   // Décalage entre l'horloge de l'animateur et celle du téléphone, mesuré à chaque message
   if (state.sentAt && changed) clockOffset = state.sentAt - Date.now();
   if (changed) render();
@@ -111,8 +113,27 @@ function pHeader(extra = '') {
   return `<header class="p-head"><span class="brand"><span class="mark" aria-hidden="true"></span><span class="name">${esc(SCENARIO.company)}</span></span>${extra}</header>`;
 }
 
+// Questions du tour en cours, dans l'ordre
+function roundQuestions() {
+  if (state.round === 1) return ROUND1_QUESTIONS.map((q) => ({ ...q, kind: 'text' }));
+  const ids = state.roundRisks?.[state.round] || [];
+  return ids.map((id) => state.risks.find((r) => r.id === id)).filter(Boolean).map((r) => ({ key: r.id, title: r.label, kind: 'rating' }));
+}
+
+// Mode en autonomie : chacun avance à son rythme ; on propose la première question sans réponse
+let asyncPick = null;
+const skipped = new Set();
+function asyncQuestion() {
+  const qs = roundQuestions();
+  const done = (q) => mine.has(`${state.round}|${q.key}`) || skipped.has(`${state.round}|${q.key}`);
+  let index = asyncPick != null && qs[asyncPick] ? asyncPick : qs.findIndex((q) => !done(q));
+  if (index < 0) return null;
+  return { ...qs[index], index, total: qs.length, async: true, answered: qs.filter(done).length };
+}
+
 function currentQuestion() {
   if (!state || state.phase !== 'question') return null;
+  if (state.async) return asyncQuestion();
   if (state.round === 1) {
     const q = ROUND1_QUESTIONS[state.qIndex];
     return q ? { ...q, kind: 'text', total: ROUND1_QUESTIONS.length } : null;
@@ -126,6 +147,7 @@ function keyOf() {
   if (!me) return 'join';
   if (!state) return 'none';
   if (state.phase === 'quiz') return `quiz|${state.quiz?.index}|${state.quiz?.stage}|${mine.has('100|' + state.quiz?.key) ? 1 : 0}`;
+  if (state.async && state.phase === 'question') return `async|${state.round}|${asyncPick}|${mine.size}|${skipped.size}`;
   return `${state.phase}|${state.round}|${state.qIndex}`;
 }
 
@@ -149,17 +171,19 @@ function renderJoin(error) {
     ${pHeader(`<span class="p-code num">${esc(code)}</span>`)}
     <form class="p-card" id="join-form">
       <h1>Rejoindre l’atelier Delphi</h1>
-      <p class="muted">Vous représentez un département de ${esc(SCENARIO.company)}. Vos réponses restent anonymes, seul votre département apparaît.</p>
+      <p class="muted">Vous représentez un ${IS_EXAMPLE ? 'département' : 'groupe'} de ${esc(SCENARIO.company)}. Vos réponses restent anonymes : seul votre ${IS_EXAMPLE ? 'département' : 'groupe'} apparaît, jamais votre prénom.</p>
       <label class="field"><span>Votre prénom</span><input name="name" maxlength="24" autocomplete="given-name" required></label>
-      <fieldset class="field"><legend>Votre département</legend>
+      <fieldset class="field"><legend>Votre ${IS_EXAMPLE ? 'département' : 'groupe'}</legend>
         <div class="depts">${DEPARTMENTS.map((d) => `
           <label class="dept-opt" style="--c:${d.color}"><input type="radio" name="dept" value="${d.id}" required><span><i class="dot" style="--c:${d.color}"></i>${esc(d.name)}</span></label>`).join('')}
         </div>
       </fieldset>
       ${error ? `<p class="error">${esc(error)}</p>` : ''}
+      <p class="consent">Votre prénom sert seulement à l’animateur pour suivre la participation et au classement du quiz. Vos réponses sont conservées pour le rapport de l’atelier, puis supprimées quand l’animateur efface l’atelier. <button type="button" class="linkish" data-privacy>En savoir plus</button></p>
       <button class="btn primary block lg" type="submit">Rejoindre ${icon('arrow-right')}</button>
     </form>
   </main>`;
+  app.querySelector('[data-privacy]')?.addEventListener('click', () => showPrivacy());
   app.querySelector('#join-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -188,6 +212,7 @@ function meChip() {
 
 function renderWaiting() {
   const p = state?.phase;
+  if (state?.async && p === 'question') return renderAsyncDone();
   const messages = {
     scenario: ['Lisez le scénario au tableau', 'Les questions arrivent sur ce téléphone dès que l’animateur lance le tour 1.'],
     lobby: ['Vous êtes inscrit', 'Attendez le lancement du tour 1. Gardez cette page ouverte.'],
@@ -222,7 +247,12 @@ function renderQuestion(q) {
   const draft = drafts.get(key) || (saved ? { ...saved } : {});
   drafts.set(key, draft);
   const label = q.kind === 'text' ? 'Question' : 'Risque';
-  const head = `
+  const head = q.async ? `
+    <div class="p-qhead">
+      <span class="eyebrow">Tour ${state.round} · ${roundName(state.round)} · ${label} ${q.index + 1}/${q.total}</span>
+      <span class="p-timer num">${q.answered}/${q.total}</span>
+    </div>
+    <div class="p-progress"><span style="transform:scaleX(${q.answered / q.total})"></span></div>` : `
     <div class="p-qhead">
       <span class="eyebrow">Tour ${state.round} · ${roundName(state.round)} · ${label} ${state.qIndex + 1}/${q.total}</span>
       <span class="p-timer num" data-timer>${mmss(timeLeft() ?? 0)}</span>
@@ -238,11 +268,15 @@ function renderQuestion(q) {
       <form id="answer" novalidate>
         ${body}
         <p class="status" data-status>${saved ? `${icon('check')} Réponse envoyée, vous pouvez encore la modifier` : ''}</p>
-        <button class="btn primary block lg" type="submit" data-send>${saved ? 'Mettre à jour' : 'Envoyer'} ${icon('send')}</button>
+        <button class="btn primary block lg" type="submit" data-send>${saved ? 'Mettre à jour' : q.async ? 'Envoyer et continuer' : 'Envoyer'} ${icon('send')}</button>
+        ${q.async && q.optional && !saved ? '<button class="btn block" type="button" data-skip>Passer cette question</button>' : ''}
+        ${q.async && asyncPick != null ? '<button class="btn block" type="button" data-back>Retour à la liste</button>' : ''}
       </form>
     </section>
   </main>`;
   bindForm(q, key, draft);
+  app.querySelector('[data-skip]')?.addEventListener('click', () => { skipped.add(key); asyncPick = null; render(true); });
+  app.querySelector('[data-back]')?.addEventListener('click', () => { asyncPick = null; render(true); });
   tick();
 }
 
@@ -333,6 +367,12 @@ function bindForm(q, key, draft) {
     try {
       await store.submitAnswer(code, { participant_id: me.id, round: state.round, qkey: q.key, payload }, me.secret);
       mine.set(key, payload);
+      if (state.async) {
+        // En autonomie : on passe directement à la question suivante
+        asyncPick = null;
+        vibrate(20);
+        return render(true);
+      }
       status.className = 'status ok';
       status.innerHTML = `${icon('check')} Réponse envoyée, vous pouvez encore la modifier`;
       btn.innerHTML = `${icon('check')} Envoyé`;
@@ -464,4 +504,46 @@ function quizTickPhone() {
   if (!bar || !state.timer) return;
   const left = timeLeft();
   bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left / state.timer.duration))})`;
+}
+
+
+// Le téléphone affiche le scénario, les groupes et les questions de l'atelier en cours
+let configStr = null;
+function syncConfig(st) {
+  const str = JSON.stringify(st?.config || null);
+  if (str === configStr) return;
+  configStr = str;
+  applyConfig(st?.config);
+}
+
+
+function renderAsyncDone() {
+  const qs = roundQuestions();
+  app.innerHTML = `
+  <main class="p-wrap">
+    ${pHeader(meChip())}
+    <section class="p-card enter">
+      <span class="eyebrow">Tour ${state.round} · ${roundName(state.round)} · en autonomie</span>
+      <h1>Vous avez répondu à tout le tour</h1>
+      <p class="muted">L’animateur clôturera le tour quand tout le monde aura répondu. Vous pouvez encore modifier une réponse.</p>
+      <ul class="p-done-list">${qs.map((q, k) => `
+        <li><button class="btn block" data-pick="${k}">${mine.has(`${state.round}|${q.key}`) ? icon('check') : '<span class="muted">Passée</span>'}<span>${esc(q.title)}</span></button></li>`).join('')}</ul>
+    </section>
+  </main>`;
+  app.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { asyncPick = Number(b.dataset.pick); render(true); }));
+}
+
+function showPrivacy() {
+  const el = document.createElement('div');
+  el.className = 'p-sheet';
+  el.innerHTML = `<div class="p-card"><h2>Vos données</h2>
+    <ul class="privacy-list">
+      <li>L’animateur voit votre prénom et votre groupe pour suivre la participation. Les résultats affichés ne montrent jamais qui a répondu quoi.</li>
+      <li>Vos réponses servent uniquement au rapport de cet atelier.</li>
+      <li>Si l’animateur active l’IA, les réponses écrites du tour 1, sans prénom, sont envoyées à un service d’IA pour être regroupées.</li>
+      <li>L’animateur peut supprimer l’atelier et toutes ses données à tout moment.</li>
+    </ul>
+    <button class="btn primary block" data-close>Compris</button></div>`;
+  el.querySelector('[data-close]').addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
 }

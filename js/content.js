@@ -1,7 +1,7 @@
 // Contenu de l'atelier : scénario, départements, questions et catalogue d'analyse.
 // Tout le texte affiché à la classe se modifie ici.
 
-export const SCENARIO = {
+const DEFAULT_SCENARIO = {
   company: 'MecaParts Maroc',
   place: 'Zone industrielle de Kénitra · entreprise fictive',
   lead: 'MecaParts Maroc fabrique des pièces moteur en aluminium. Un constructeur automobile lui commande 200 000 pièces par an pendant 3 ans.',
@@ -21,14 +21,14 @@ export const SCENARIO = {
   ],
 };
 
-export const DEPARTMENTS = [
+const DEFAULT_DEPARTMENTS = [
   { id: 'prod', name: 'Production', color: '#3d6fc9' },
   { id: 'supply', name: 'Supply chain / Achats', color: '#2e9a76' },
   { id: 'maint', name: 'Maintenance', color: '#b7832a' },
   { id: 'qual', name: 'Qualité', color: '#7c5cc4' },
   { id: 'rh', name: 'Ressources humaines', color: '#c24d78' },
 ];
-export const deptById = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d]));
+
 
 // Étapes de la procédure Delphi du cours, affichées en haut de l'écran projecteur
 export const roundName = (r) => (r === 1 ? 'Identification' : r === 2 ? 'Analyse' : 'Convergence');
@@ -46,7 +46,7 @@ export const STEPS = [
   { id: 'quiz', label: 'Quiz' },
 ];
 
-export const ROUND1_QUESTIONS = [
+const DEFAULT_QUESTIONS = [
   {
     key: 'q1',
     title: 'Quels risques ce projet fait-il peser sur votre département ?',
@@ -126,7 +126,7 @@ export function levelOf(crit) {
 
 // Catalogue de thèmes : sert à regrouper les réponses libres et à repérer les doublons.
 // Une entrée texte = un mot qui commence ainsi ; un tableau = tous ces mots doivent être présents.
-export const THEMES = [
+const DEFAULT_THEMES = [
   { id: 'machines', label: 'Retard de livraison ou d’installation des machines',
     kw: [['machin', 'retard'], ['machin', 'livr'], ['machin', 'arriv'], ['machin', 'delai'], ['machin', 'attend'], ['equipement', 'retard'], ['equipement', 'livr'], ['equipement', 'arriv'], ['equipement', 'delai'],
       'install', 'douane', 'mise en service', 'mise en route', 'mise en place', 'fournisseur etranger', 'import', 'livraison tardive', 'conteneur', 'transport des machines', ['fournisseur', 'livre pas'], ['fournisseur', 'a temps']] },
@@ -174,7 +174,7 @@ export const THEMES = [
   { id: 'client', label: 'Perte du client et atteinte à l’image',
     kw: ['client', 'image', 'reputation', 'confiance', 'contrat', 'futures commandes', 'commandes futures', 'concurren', 'marche', 'marque', 'fidelit', 'satisfaction'] },
 ];
-export const themeById = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+
 
 // Réponses des participants fictifs du mode répétition, par département et par question
 export const BOT_LINES = {
@@ -274,3 +274,67 @@ export const quizShape = (i) => `<svg viewBox="0 0 24 24" aria-hidden="true" cla
 // Points façon Kahoot : 1000 au maximum, la moitié perdue linéairement sur la durée
 export const quizPoints = (correct, ms, duration = QUIZ_DURATION) =>
   correct ? Math.round(1000 * (1 - Math.min(1, Math.max(0, ms) / (duration * 1000)) / 2)) : 0;
+
+
+// ---------- Configuration de l'atelier ----------
+// Le scénario, les groupes, les questions et les règles viennent de la configuration de chaque atelier.
+// Ces liaisons « let » sont mises à jour par applyConfig : tous les modules voient la configuration active.
+export const PRODUCT = { name: 'Consensio', tagline: 'Ateliers Delphi de gestion des risques, alignés ISO 31000' };
+export const GROUP_COLORS = ['#3d6fc9', '#2e9a76', '#b7832a', '#7c5cc4', '#c24d78', '#2b8a9e', '#a3542e', '#5f6b7a', '#8a6fd1', '#3f8f4f'];
+
+export let SCENARIO = DEFAULT_SCENARIO;
+export let DEPARTMENTS = DEFAULT_DEPARTMENTS;
+export let deptById = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d]));
+export let ROUND1_QUESTIONS = DEFAULT_QUESTIONS;
+export let THEMES = DEFAULT_THEMES;
+export let themeById = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+export let CONFIG_VERSION = 0;
+export let IS_EXAMPLE = true;
+const DEFAULT_RULES = { maxRisks: RULES.maxRisks, consensusShare: RULES.consensusShare };
+
+// Exemple fourni : le cas MecaParts du cours
+export const EXAMPLE_CONFIG = {
+  example: true,
+  scenario: DEFAULT_SCENARIO,
+  groups: DEFAULT_DEPARTMENTS.map((d) => ({ id: d.id, name: d.name })),
+  questions: DEFAULT_QUESTIONS.filter((q) => q.key !== 'q1' && q.key !== 'q4').map((q) => ({ key: q.key, title: q.title, hint: q.hint })),
+  riskQuestion: DEFAULT_QUESTIONS[0].title,
+  measures: true,
+  measureQuestion: DEFAULT_QUESTIONS[3].title,
+  maxRisks: 8,
+  consensus: 70,
+};
+
+export const BLANK_CONFIG = {
+  example: false,
+  scenario: { company: '', place: '', lead: '', stake: '', facts: [], timeline: [] },
+  groups: [{ id: 'g1', name: 'Direction' }, { id: 'g2', name: 'Opérations' }, { id: 'g3', name: 'Finance' }],
+  questions: [
+    { key: 'q2', title: 'Quelles sont les causes de ces risques ?', hint: 'Une cause par ligne' },
+    { key: 'q3', title: 'Quelles conséquences si ces risques se réalisent ?', hint: 'Une conséquence par ligne' },
+  ],
+  riskQuestion: 'Quels risques ce projet fait-il peser sur votre périmètre ?',
+  measures: true,
+  measureQuestion: 'Quelles mesures proposez-vous pour réduire ces risques ?',
+  maxRisks: 8,
+  consensus: 70,
+};
+
+export function applyConfig(cfg) {
+  const c = cfg || EXAMPLE_CONFIG;
+  IS_EXAMPLE = !!c.example;
+  SCENARIO = { ...BLANK_CONFIG.scenario, ...c.scenario, facts: c.scenario?.facts || [], timeline: c.scenario?.timeline || [] };
+  DEPARTMENTS = (c.groups || []).map((g, k) => ({ id: g.id, name: g.name, color: GROUP_COLORS[k % GROUP_COLORS.length] }));
+  deptById = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d]));
+  ROUND1_QUESTIONS = [
+    { key: 'q1', title: c.riskQuestion || DEFAULT_QUESTIONS[0].title, hint: 'Un risque par ligne' },
+    ...(c.questions || []).map((q) => ({ key: q.key, title: q.title, hint: q.hint || 'Une réponse par ligne' })),
+    ...(c.measures ? [{ key: 'q4', title: c.measureQuestion || DEFAULT_QUESTIONS[3].title, hint: 'Facultatif · une mesure par ligne', optional: true }] : []),
+  ];
+  // Le catalogue de mots-clés ne sert qu'à l'exemple : pour un autre scénario, l'IA ou le regroupement par texte prend le relais
+  THEMES = c.example ? DEFAULT_THEMES : [];
+  themeById = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+  RULES.maxRisks = Math.max(3, Math.min(15, Number(c.maxRisks) || DEFAULT_RULES.maxRisks));
+  RULES.consensusShare = Math.max(0.5, Math.min(1, (Number(c.consensus) || 70) / 100));
+  CONFIG_VERSION++;
+}

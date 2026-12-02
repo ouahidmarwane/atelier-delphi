@@ -1,0 +1,3 @@
+-- Groupes de participants propres à chaque atelier (state.config.groups), validés par le serveur,
+-- et droit à l'effacement : delete_session(code, clé animateur) supprime l'atelier et toutes ses données.
+-- (Appliqué sur la base : _group_ok, join_session, host_join_bots, delete_session.)
