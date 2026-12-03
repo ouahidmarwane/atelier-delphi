@@ -64,8 +64,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:hover { background: var(--raised); }
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-.btn.primary { background: var(--text); border-color: var(--text); color: #fff; }
-.btn.primary:hover { background: #2b2b2b; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.primary:hover { background: #134c4e; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
 .btn.ghost:hover { background: var(--raised); color: var(--text); }
 .btn.lg { height: 3rem; padding: 0 1.25rem; font-size: 1rem; }
@@ -489,3 +489,7 @@ body.phone { min-height: 100vh; }
 .rep-kicker { display: flex; align-items: center; gap: 0.5rem; }
 .rep-kicker .mark { width: 1.2rem; height: 1.2rem; }
 .mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.btn:not(.primary):not(.ghost) { color: var(--ink); border-color: rgba(14, 59, 60, 0.22); }
+.btn:not(.primary):not(.ghost):hover { background: rgba(14, 59, 60, 0.06); border-color: rgba(14, 59, 60, 0.4); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }

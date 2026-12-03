@@ -47,8 +47,8 @@ body { background: var(--bg); }
 
 /* Boutons */
 .btn, .seg button, .pick, .dept-opt span { position: relative; overflow: hidden; }
-.btn.primary { background: linear-gradient(180deg, var(--ink-2), var(--ink)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-.btn.primary:hover { background: linear-gradient(180deg, #1a5c5e, #114546); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px -8px var(--glow); }
+.btn.primary { background: linear-gradient(180deg, #1a5f61, var(--ink)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.btn.primary:hover { background: linear-gradient(180deg, #1f6b6d, #124749); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px -8px rgba(14, 59, 60, 0.45); }
 .controls .btn.primary::after, .landing .btn.primary::after {
   content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.22), transparent);
