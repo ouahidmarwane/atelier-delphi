@@ -6,7 +6,7 @@ export function ambient() {
   const el = document.createElement('div');
   el.className = 'ambient';
   el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<i class="l1"></i><i class="l2"></i><i class="l3"></i>';
+  el.innerHTML = '<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>';
   document.body.prepend(el);
 }
 
