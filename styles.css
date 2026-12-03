@@ -493,3 +493,13 @@ body.phone { min-height: 100vh; }
 .btn:not(.primary):not(.ghost) { color: var(--ink); border-color: rgba(14, 59, 60, 0.22); }
 .btn:not(.primary):not(.ghost):hover { background: rgba(14, 59, 60, 0.06); border-color: rgba(14, 59, 60, 0.4); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
+
+/* Shura green accents */
+.brand .name, .scenario h1, .facts .fact b, .tl-label { color: var(--ink); fill: var(--ink); }
+.facts { border-top: 2px solid rgba(14, 59, 60, 0.35); }
+.facts li { border-bottom-color: rgba(14, 59, 60, 0.12); }
+.tl-base { stroke: var(--ink); stroke-width: 2; }
+.tl-tick { stroke: rgba(14, 59, 60, 0.45); }
+.tl-mark circle { stroke: var(--ink); }
+.timeline { border-color: rgba(14, 59, 60, 0.14); }
+.scenario .eyebrow::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ink); margin-right: 0.5rem; vertical-align: 0.08rem; box-shadow: 0 0 0 3px rgba(14, 59, 60, 0.12); }
