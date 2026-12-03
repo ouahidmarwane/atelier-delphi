@@ -675,3 +675,14 @@ html, body { overflow-x: clip; }
 @media (max-width: 1100px) { .land-hero { grid-template-columns: 1fr; } .hero-ar { width: min(70vw, 280px); justify-self: center; } .f-three { grid-template-columns: 1fr; } .f-model { grid-template-columns: 1fr 1fr; } .f-model label { grid-column: 1 / -1; } }
 @media (max-width: 900px) { .land-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .hero-ar, .hero-ar * { animation: none !important; } }
+
+/* Reprendre l'atelier */
+a.brand { text-decoration: none; color: inherit; border-radius: 8px; padding: 4px 8px; margin: -4px -8px; transition: background-color 160ms var(--ease); }
+a.brand:hover { background: rgba(14, 59, 60, 0.06); }
+a.brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.resume-card { display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 12px 12px 12px 20px; border: 1px solid rgba(14, 59, 60, 0.18); }
+.rc-dot { width: 10px; height: 10px; border-radius: 50%; background: #2f9e6b; box-shadow: 0 0 0 4px rgba(47, 158, 107, 0.15); flex: none; }
+.rc-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.rc-text b { color: var(--ink); font-weight: 600; }
+.rc-text .muted { font-size: 0.9rem; }
+.resume-card + .land-grid { margin-top: 16px; }

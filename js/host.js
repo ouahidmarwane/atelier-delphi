@@ -1,9 +1,9 @@
 // Écran projecteur : l'animateur pilote toute la séance d'ici.
-import { PRODUCT, EXAMPLE_CONFIG, MECAPARTS_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612031833';
-import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612031833';
-import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612031833';
-import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612031833';
-import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612031833';
+import { PRODUCT, EXAMPLE_CONFIG, MECAPARTS_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612031836';
+import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612031836';
+import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612031836';
+import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612031836';
+import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612031836';
 
 const app = document.getElementById('app');
 let store;
@@ -73,6 +73,19 @@ async function createWorkshop(cfg, settings, phase = 'scenario') {
 
 // ---------- Accueil : espace animateur ----------
 
+function resumeCard() {
+  const c = localStorage.getItem(SAVED);
+  if (!c) return '';
+  const h = historyList().find((x) => x.code === c);
+  const what = h ? `${esc(h.title)}${h.demo ? ' · démo' : ''}${h.quiz ? ' · quiz' : ''}` : 'Atelier';
+  return `<div class="resume-card card">
+        <span class="rc-dot" aria-hidden="true"></span>
+        <div class="rc-text"><b>Atelier en cours</b><span class="muted">${what} · code <code>${esc(c)}</code></span></div>
+        <button class="btn primary" data-act="resume">Reprendre l’atelier ${icon('arrow-right')}</button>
+        <button class="icon-btn" data-act="dismissResume" title="Masquer (l’atelier reste dans Mes ateliers)">${icon('x')}</button>
+      </div>`;
+}
+
 function renderLanding(error) {
   applyConfig(null);
   const opt = (vals, cur) => vals.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
@@ -95,6 +108,7 @@ function renderLanding(error) {
         ? ''
         : 'Mode répétition : sans serveur, les téléphones ne peuvent pas rejoindre. Ouvrez le lien participant dans un autre onglet pour tester.'}</p>
       ${error ? `<p class="error">${esc(error)}</p>` : ''}
+      ${resumeCard()}
       <div class="land-grid">
         <form class="settings card" id="create">
           <h2>Nouvel atelier</h2>
@@ -752,7 +766,7 @@ function topbar() {
   const steps = STEPS.map((s, i) => `<li class="${i < cur ? 'done' : i === cur ? 'now' : ''}"><span>${s.label}</span></li>`).join('');
   return `
   <header class="topbar">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><span class="name">${esc(SCENARIO.company)}</span><span class="sub">${esc(PRODUCT.name)}</span></div>
+    <a class="brand" href="#/home" title="Retour à l’accueil (l’atelier continue, vous pourrez le reprendre)"><span class="mark" aria-hidden="true"></span><span class="name">${esc(SCENARIO.company)}</span><span class="sub">${esc(PRODUCT.name)}</span></a>
     <ol class="ruler" aria-label="Étapes de la méthode">${steps}</ol>
     <div class="session">
       ${state.settings?.simulation ? `<span class="sim-tag">Simulation</span><button class="icon-btn sim-phone-btn" data-act="togglePhone" title="Vue étudiant">${icon('smartphone')}</button>` : ''}
@@ -1564,6 +1578,7 @@ function controls() {
 // ---------- Actions ----------
 
 const actions = {
+  dismissResume: () => { localStorage.removeItem(SAVED); renderLanding(); },
   resume: () => {
     location.hash = '#/host/' + localStorage.getItem(SAVED);
   },
