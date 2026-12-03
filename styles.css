@@ -82,8 +82,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Marque : un écrou plat */
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
 .mark {
-  width: 1.05rem; height: 1.05rem; background: radial-gradient(circle, var(--bg) 0 27%, var(--text) 29%);
-  clip-path: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
+  width: 1.35rem; height: 1.35rem; flex: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cline x1='60.0' y1='16.0' x2='60.0' y2='43.0' stroke='%230E3B3C' stroke-opacity='0.35' stroke-width='4.0' stroke-linecap='round'/%3E%3Cline x1='98.1' y1='38.0' x2='74.7' y2='51.5' stroke='%230E3B3C' stroke-opacity='0.35' stroke-width='4.0' stroke-linecap='round'/%3E%3Cline x1='98.1' y1='82.0' x2='74.7' y2='68.5' stroke='%230E3B3C' stroke-opacity='0.35' stroke-width='4.0' stroke-linecap='round'/%3E%3Cline x1='60.0' y1='104.0' x2='60.0' y2='77.0' stroke='%230E3B3C' stroke-opacity='0.35' stroke-width='4.0' stroke-linecap='round'/%3E%3Cline x1='21.9' y1='82.0' x2='45.3' y2='68.5' stroke='%230E3B3C' stroke-opacity='0.35' stroke-width='4.0' stroke-linecap='round'/%3E%3Cline x1='21.9' y1='38.0' x2='45.3' y2='51.5' stroke='%230E3B3C' stroke-opacity='0.35' stroke-width='4.0' stroke-linecap='round'/%3E%3Ccircle cx='60.0' cy='16.0' r='8.0' fill='%230E3B3C'/%3E%3Ccircle cx='98.1' cy='38.0' r='8.0' fill='%230E3B3C'/%3E%3Ccircle cx='98.1' cy='82.0' r='8.0' fill='%230E3B3C'/%3E%3Ccircle cx='60.0' cy='104.0' r='8.0' fill='%230E3B3C'/%3E%3Ccircle cx='21.9' cy='82.0' r='8.0' fill='%230E3B3C'/%3E%3Ccircle cx='21.9' cy='38.0' r='8.0' fill='%230E3B3C'/%3E%3Ccircle cx='60' cy='60' r='11.0' fill='%23C9822B'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .brand .name { font-weight: 600; }
 .brand .sub { color: var(--text-3); }
@@ -479,3 +479,12 @@ body.phone { min-height: 100vh; }
   .panel { border: 0; padding: 0; }
   .enter { animation: none; }
 }
+
+/* Shura lockup */
+.lockup { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1.2rem; }
+.lockup .mark { width: 3.2rem; height: 3.2rem; }
+.lockup .word { font-size: 2.4rem; font-weight: 600; letter-spacing: -0.03em; color: #0E3B3C; line-height: 1; }
+.lockup .ar { font-size: 1.5rem; color: #C9822B; font-weight: 500; line-height: 1; }
+.rep-kicker { display: flex; align-items: center; gap: 0.5rem; }
+.rep-kicker .mark { width: 1.2rem; height: 1.2rem; }
+.mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
