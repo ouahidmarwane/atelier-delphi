@@ -1,5 +1,5 @@
 // Analyse des réponses en temps réel : thèmes, doublons, statistiques et constats.
-import { THEMES, themeById, deptById, RULES, priorityOf, decisionById, DEPARTMENTS, CONFIG_VERSION } from './content.js?v=202612031823';
+import { THEMES, themeById, deptById, RULES, priorityOf, decisionById, DEPARTMENTS, CONFIG_VERSION } from './content.js?v=202612031827';
 
 export function normalize(text) {
   return ' ' + String(text || '')

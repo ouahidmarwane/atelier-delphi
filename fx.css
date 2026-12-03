@@ -631,16 +631,22 @@ html, body { overflow-x: clip; }
 .land-copy .lead { font-size: 1.1rem; margin: 0; }
 .lockup { margin-bottom: 16px; }
 .hero-ar { position: relative; width: 100%; aspect-ratio: 1; pointer-events: none; justify-self: end; }
-.ha-star { position: absolute; inset: 0; width: 100%; height: 100%; animation: hm-rot 160s linear infinite; }
+.ha-star { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ha-star .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ha-draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) forwards; animation-delay: calc(var(--i) * 70ms); }
+.ha-star .dash { opacity: 0; animation: ha-fade 0.8s 1.6s ease-out forwards; }
+.ha-star .pt { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ha-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; animation-delay: calc(1.4s + var(--i) * 40ms); }
+@keyframes ha-draw { to { stroke-dashoffset: 0; } }
+@keyframes ha-fade { to { opacity: 1; } }
+@keyframes ha-pop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
 .ha-star polygon, .ha-star .t { fill: none; stroke: #0E3B3C; stroke-opacity: 0.13; stroke-width: 1; }
 .ha-star .dash { stroke-dasharray: 2 8; stroke-opacity: 0.2; }
 .ha-star .pt { fill: #C9822B; fill-opacity: 0.6; }
 .ha-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-top: 4%; }
-.ha-word { display: block; font-family: 'Shura Kufi', sans-serif; font-weight: 700; font-size: clamp(5rem, 7.8vw, 8.25rem); line-height: 1.1; color: #0E3B3C; -webkit-text-stroke: 0.02em #0E3B3C; paint-order: stroke fill; animation: ha-in 1.2s var(--ease) both, ha-float 9s 1.2s ease-in-out infinite; }
-.ha-verse { margin: 8px 0 0; font-family: 'Amiri', serif; font-size: 1.35rem; line-height: 1.6; color: #8a5514; animation: ha-in 1.2s 0.2s var(--ease) both; }
-.ha-tr { margin: 2px 0 0; font-size: 0.75rem; color: var(--text-3); max-width: 20rem; animation: ha-in 1.2s 0.3s var(--ease) both; }
+.ha-word { display: block; font-family: 'Shura Kufi', sans-serif; font-weight: 700; font-size: clamp(5rem, 7.8vw, 8.25rem); line-height: 1.1; color: #0E3B3C; -webkit-text-stroke: 0.02em #0E3B3C; paint-order: stroke fill; animation: ha-in 1s 1.5s var(--ease) both, ha-float 9s 2.5s ease-in-out infinite; }
+.ha-verse { margin: 8px 0 0; font-family: 'Amiri', serif; font-size: 1.35rem; line-height: 1.6; color: #8a5514; animation: ha-in 1s 1.8s var(--ease) both; }
+.ha-tr { margin: 2px 0 0; font-size: 0.75rem; color: var(--text-3); max-width: 20rem; animation: ha-in 1s 1.95s var(--ease) both; }
 @keyframes ha-float { 0%, 100% { transform: perspective(900px) rotateX(6deg) rotateY(-10deg); } 50% { transform: perspective(900px) rotateX(2deg) rotateY(-3deg) translateY(-4px); } }
-@keyframes ha-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ha-in { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
 @keyframes hm-rot { to { transform: rotate(360deg); } }
 /* Compact create form */
 .land-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; margin-top: 32px; }
