@@ -1,9 +1,9 @@
 // Écran projecteur : l'animateur pilote toute la séance d'ici.
-import { PRODUCT, EXAMPLE_CONFIG, MECAPARTS_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612031618';
-import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612031618';
-import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612031618';
-import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612031618';
-import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612031618';
+import { PRODUCT, EXAMPLE_CONFIG, MECAPARTS_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612031823';
+import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612031823';
+import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612031823';
+import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612031823';
+import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612031823';
 
 const app = document.getElementById('app');
 let store;
@@ -81,12 +81,16 @@ function renderLanding(error) {
   const fmtDate = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   app.innerHTML = `
   <main class="landing">
-    <div class="hero-ar" aria-hidden="true"><span class="ha-blur b1"></span><span class="ha-blur b2"></span><svg viewBox="0 0 400 400" class="ha-star"><circle cx="200" cy="200" r="196" class="t"/><circle cx="200" cy="200" r="188" class="t dash"/><polygon points="335.0,335.0 65.0,335.0 65.0,65.0 335.0,65.0"/><polygon points="200.0,390.9 9.1,200.0 200.0,9.1 390.9,200.0"/><polygon points="248.7,317.6 82.4,248.7 151.3,82.4 317.6,151.3"/><polygon points="151.3,317.6 82.4,151.3 248.7,82.4 317.6,248.7"/><circle cx="200" cy="200" r="92" class="t"/><line x1="285.0" y1="235.2" x2="381.1" y2="275.0" class="t"/><circle cx="396.0" cy="200.0" r="4" class="pt"/><line x1="235.2" y1="285.0" x2="275.0" y2="381.1" class="t"/><circle cx="338.6" cy="338.6" r="4" class="pt"/><line x1="164.8" y1="285.0" x2="125.0" y2="381.1" class="t"/><circle cx="200.0" cy="396.0" r="4" class="pt"/><line x1="115.0" y1="235.2" x2="18.9" y2="275.0" class="t"/><circle cx="61.4" cy="338.6" r="4" class="pt"/><line x1="115.0" y1="164.8" x2="18.9" y2="125.0" class="t"/><circle cx="4.0" cy="200.0" r="4" class="pt"/><line x1="164.8" y1="115.0" x2="125.0" y2="18.9" class="t"/><circle cx="61.4" cy="61.4" r="4" class="pt"/><line x1="235.2" y1="115.0" x2="275.0" y2="18.9" class="t"/><circle cx="200.0" cy="4.0" r="4" class="pt"/><line x1="285.0" y1="164.8" x2="381.1" y2="125.0" class="t"/><circle cx="338.6" cy="61.4" r="4" class="pt"/></svg><div class="ha-type"><span class="ha-glow" lang="ar">شورى</span><span class="ha-word" lang="ar" data-t="شورى">شورى</span></div><p class="ha-verse" lang="ar" dir="rtl">وَأَمْرُهُمْ شُورَىٰ بَيْنَهُمْ</p><p class="ha-tr">« et leurs affaires se décident par la consultation »</p></div>
     <div class="landing-inner wide">
-      <div class="lockup"><span class="mark" aria-hidden="true"></span><span class="word">${esc(PRODUCT.name)}</span><span class="ar" lang="ar" dir="rtl">شورى</span></div>
-      <p class="eyebrow">${esc(PRODUCT.tagline)}</p>
-      <h1>Faites converger les avis d’experts sur vos risques, en direct ou à distance</h1>
-      <p class="lead">Consultation anonyme en plusieurs tours, synthèse statistique entre les tours, matrice probabilité × gravité et rapport ISO 31000 à la fin.</p>
+      <div class="land-hero">
+        <div class="land-copy">
+          <div class="lockup"><span class="mark" aria-hidden="true"></span><span class="word">${esc(PRODUCT.name)}</span></div>
+          <p class="eyebrow">${esc(PRODUCT.tagline)}</p>
+          <h1>Faites converger les avis d’experts sur vos risques, en direct ou à distance</h1>
+          <p class="lead">Consultation anonyme en plusieurs tours, synthèse statistique entre les tours, matrice probabilité × gravité et rapport ISO 31000 à la fin.</p>
+        </div>
+        <div class="hero-ar" aria-hidden="true"><svg viewBox="0 0 400 400" class="ha-star"><circle cx="200" cy="200" r="196" class="t"/><circle cx="200" cy="200" r="188" class="t dash"/><polygon points="335.0,335.0 65.0,335.0 65.0,65.0 335.0,65.0"/><polygon points="200.0,390.9 9.1,200.0 200.0,9.1 390.9,200.0"/><polygon points="248.7,317.6 82.4,248.7 151.3,82.4 317.6,151.3"/><polygon points="151.3,317.6 82.4,151.3 248.7,82.4 317.6,248.7"/><circle cx="200" cy="200" r="92" class="t"/><line x1="285.0" y1="235.2" x2="381.1" y2="275.0" class="t"/><circle cx="396.0" cy="200.0" r="4" class="pt"/><line x1="235.2" y1="285.0" x2="275.0" y2="381.1" class="t"/><circle cx="338.6" cy="338.6" r="4" class="pt"/><line x1="164.8" y1="285.0" x2="125.0" y2="381.1" class="t"/><circle cx="200.0" cy="396.0" r="4" class="pt"/><line x1="115.0" y1="235.2" x2="18.9" y2="275.0" class="t"/><circle cx="61.4" cy="338.6" r="4" class="pt"/><line x1="115.0" y1="164.8" x2="18.9" y2="125.0" class="t"/><circle cx="4.0" cy="200.0" r="4" class="pt"/><line x1="164.8" y1="115.0" x2="125.0" y2="18.9" class="t"/><circle cx="61.4" cy="61.4" r="4" class="pt"/><line x1="235.2" y1="115.0" x2="275.0" y2="18.9" class="t"/><circle cx="200.0" cy="4.0" r="4" class="pt"/><line x1="285.0" y1="164.8" x2="381.1" y2="125.0" class="t"/><circle cx="338.6" cy="61.4" r="4" class="pt"/></svg><div class="ha-text"><span class="ha-word" lang="ar">شورى</span><p class="ha-verse" lang="ar" dir="rtl">وَأَمْرُهُمْ شُورَىٰ بَيْنَهُمْ</p><p class="ha-tr">« et leurs affaires se décident par la consultation »</p></div></div>
+      </div>
       <p class="mode-note ${store.mode}" data-mode ${store.mode === 'supabase' ? 'hidden' : ''}>${store.mode === 'supabase'
         ? ''
         : 'Mode répétition : sans serveur, les téléphones ne peuvent pas rejoindre. Ouvrez le lien participant dans un autre onglet pour tester.'}</p>
@@ -94,24 +98,25 @@ function renderLanding(error) {
       <div class="land-grid">
         <form class="settings card" id="create">
           <h2>Nouvel atelier</h2>
-          <label><span>Modèle d’atelier</span>
+          <div class="f-model">
+            <label><span>Modèle d’atelier</span>
             <select name="model">
               <option value="example">Exemple · DataNova Maroc (IT et cybersécurité)</option>
               <option value="mecaparts">Exemple · MecaParts Maroc (industrie, cas du cours)</option>
               ${mine.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
             </select></label>
-          <div class="row tight">
-            <button class="btn" type="button" data-act="editModel">${icon('edit')}Modifier ce modèle</button>
-            <button class="btn" type="button" data-act="newModel">${icon('plus')}Créer un modèle</button>
+            <button class="btn" type="button" data-act="editModel">${icon('edit')}Modifier</button>
+            <button class="btn" type="button" data-act="newModel">${icon('plus')}Nouveau</button>
           </div>
-          <label><span>Déroulement</span>
-            <select name="async">${opt([['live', 'En direct · l’animateur fait avancer les questions'], ['async', 'En autonomie · chacun répond à son rythme, l’animateur clôt le tour']], 'live')}</select></label>
-          <label><span>Temps par question au tour 1 (en direct)</span>
-            <select name="duration">${opt([[60, '1 min'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min']], RULES.defaultDuration)}</select></label>
-          <label><span>Temps par risque aux tours de notation (en direct)</span>
-            <select name="rating">${opt([[45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [180, '3 min']], RULES.ratingDuration)}</select></label>
-          <label class="check"><input type="checkbox" name="ai" checked><span>Regroupement des réponses par l’IA <small class="muted">Décoché : regroupement par mots-clés, aucune réponse n’est envoyée à un service externe. Modifiable pendant l’atelier.</small></span></label>
-          <label class="check"><input type="checkbox" name="rehearsal" ${store.mode === 'local' ? 'checked' : ''}><span>Autoriser des participants fictifs pour répéter</span></label>
+          <div class="f-three">
+            <label><span>Déroulement</span><select name="async">${opt([['live', 'En direct'], ['async', 'En autonomie']], 'live')}</select></label>
+            <label><span>Tour 1, par question</span><select name="duration">${opt([[60, '1 min'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min']], RULES.defaultDuration)}</select></label>
+            <label><span>Notation, par risque</span><select name="rating">${opt([[45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [180, '3 min']], RULES.ratingDuration)}</select></label>
+          </div>
+          <div class="f-checks">
+            <label class="check"><input type="checkbox" name="ai" checked><span title="Décoché : regroupement par mots-clés, aucune réponse n’est envoyée à un service externe. Modifiable pendant l’atelier.">Regroupement des réponses par l’IA</span></label>
+            <label class="check"><input type="checkbox" name="rehearsal" ${store.mode === 'local' ? 'checked' : ''}><span>Autoriser des participants fictifs pour répéter</span></label>
+          </div>
           <div class="row">
             <button class="btn primary lg" type="submit">Créer l’atelier ${icon('arrow-right')}</button>
             <button class="btn lg" type="button" data-act="simulate">${icon('play')}Mode démo</button>
