@@ -1,9 +1,9 @@
 // Écran projecteur : l'animateur pilote toute la séance d'ici.
-import { PRODUCT, EXAMPLE_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612022217';
-import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612022217';
-import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612022217';
-import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612022217';
-import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612022217';
+import { PRODUCT, EXAMPLE_CONFIG, MECAPARTS_CONFIG, BLANK_CONFIG, GROUP_COLORS, applyConfig, IS_EXAMPLE, SCENARIO, DEPARTMENTS, deptById, STEPS, ROUND1_QUESTIONS, SCALES, RULES, EVAL_CRITERIA, roundName, decisionById, autoDecision, isPrudent, priorityOf, THEMES, themeById, BOT_LINES, BOT_NAMES, BOT_MEASURES, BOT_ARGS, QUIZ, QUIZ_DURATION, QUIZ_COLORS, quizShape, quizPoints, quizRight, quizMask, quizPicked, quizIsRight } from './content.js?v=202612030916';
+import { stats, matchThemes, analyzeOpen, candidateRisks, analyzeRatings, insightsRound1, insightsRatings, fmt, pct, topMeasures, normalize, splitLines } from './analysis.js?v=202612030916';
+import { icon, esc, qrSvg, deptDots, dial, updateDial, shuffle, pick } from './ui.js?v=202612030916';
+import { uid, aiGroup, setHostKey, getHostKey } from './store.js?v=202612030916';
+import { ambient, countUps, bump, confetti, linkHover, ripples, spotlight, keepAwake } from './fx.js?v=202612030916';
 
 const app = document.getElementById('app');
 let store;
@@ -57,7 +57,8 @@ function remember(entry) {
 }
 
 function modelById(id) {
-  if (id === 'example') return { id: 'example', name: 'Exemple · MecaParts Maroc (cas du cours)', cfg: EXAMPLE_CONFIG };
+  if (id === 'example') return { id: 'example', name: 'Exemple · DataNova Maroc (IT et cybersécurité)', cfg: EXAMPLE_CONFIG };
+  if (id === 'mecaparts') return { id: 'mecaparts', name: 'Exemple · MecaParts Maroc (industrie, cas du cours)', cfg: MECAPARTS_CONFIG };
   if (id === 'blank') return { id: 'blank', name: 'Atelier vierge', cfg: BLANK_CONFIG };
   return models().find((m) => m.id === id) || modelById('example');
 }
@@ -93,7 +94,8 @@ function renderLanding(error) {
           <h2>Nouvel atelier</h2>
           <label><span>Modèle d’atelier</span>
             <select name="model">
-              <option value="example">Exemple · MecaParts Maroc (cas du cours)</option>
+              <option value="example">Exemple · DataNova Maroc (IT et cybersécurité)</option>
+              <option value="mecaparts">Exemple · MecaParts Maroc (industrie, cas du cours)</option>
               ${mine.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
             </select></label>
           <div class="row tight">
@@ -161,10 +163,10 @@ function renderLanding(error) {
 function renderEditor(id) {
   const base = id === 'new' ? { id: 'm' + Date.now().toString(36), name: 'Nouveau modèle', cfg: BLANK_CONFIG } : modelById(id);
   // L'exemple du cours n'est jamais modifié : on travaille sur une copie
-  const editingExample = base.id === 'example';
-  const m = { id: editingExample ? 'm' + Date.now().toString(36) : base.id, name: editingExample ? 'Copie de l’exemple MecaParts' : base.name, cfg: JSON.parse(JSON.stringify(base.cfg)) };
-  m.cfg.example = false;
-  if (editingExample) m.cfg.example = true;
+  const editingExample = base.id === 'example' || base.id === 'mecaparts';
+  const m = { id: editingExample ? 'm' + Date.now().toString(36) : base.id, name: editingExample ? 'Copie · ' + base.name.replace('Exemple · ', '') : base.name, cfg: JSON.parse(JSON.stringify(base.cfg)) };
+  // La copie d'un exemple garde son catalogue de mots-clés
+  m.cfg.example = base.cfg.example || false;
   const draw = () => {
     const c = m.cfg;
     const sc = c.scenario;
@@ -314,7 +316,7 @@ function renderEditor(id) {
         const c = data.config;
         if (!c?.scenario || !Array.isArray(c.groups) || !c.groups.length) throw new Error('fichier non reconnu');
         m.name = String(data.name || 'Modèle importé').slice(0, 60);
-        m.cfg = { ...BLANK_CONFIG, ...c, example: !!c.example };
+        m.cfg = { ...BLANK_CONFIG, ...c, example: c.example === 'it' ? 'it' : c.example ? 'mecaparts' : false };
         draw();
         toast('Modèle importé, pensez à l’enregistrer');
       } catch (err) {
@@ -536,6 +538,8 @@ async function runAi() {
   try {
     await refreshAll();
     const out = await aiGroup(code, {
+      // Contexte de l'atelier, pour que l'IA regroupe selon le bon scénario
+      context: [SCENARIO.company, SCENARIO.lead, SCENARIO.stake, ...SCENARIO.facts.map((f) => `${f.figure} ${f.unit} ${f.text}`)].filter(Boolean).join(' · ').slice(0, 1200),
       questions: ROUND1_QUESTIONS.map((q) => ({ key: q.key, title: q.title })),
       themes: THEMES.map((t) => ({ id: t.id, label: t.label })),
       lines,
@@ -858,7 +862,7 @@ function scenarioStage() {
       <p class="lead ink">${esc(SCENARIO.stake)}</p>
     </div>
     <ul class="facts">${facts}</ul>
-    ${IS_EXAMPLE ? `<figure class="timeline">${timelineSvg()}<figcaption>Il reste 4 semaines entre l’arrivée des machines et le démarrage pour installer, régler, former et passer l’audit</figcaption></figure>` : ''}
+    ${SCENARIO.timeline?.length ? `<figure class="timeline">${timelineSvg()}${SCENARIO.timelineCaption ? `<figcaption>${esc(SCENARIO.timelineCaption)}</figcaption>` : ''}</figure>` : ''}
   </section>`;
 }
 
@@ -1452,7 +1456,7 @@ function finalStage() {
   <section class="final enter">
     <header class="res-head">
       <p class="eyebrow">Résultat de la consultation Delphi</p>
-      <h2>Liste hiérarchisée des risques ${IS_EXAMPLE ? 'du lancement de la ligne' : '· ' + esc(SCENARIO.company)}</h2>
+      <h2>Liste hiérarchisée des risques ${SCENARIO.resultTitle ? esc(SCENARIO.resultTitle) : '· ' + esc(SCENARIO.company)}</h2>
       <p class="muted num">${rounds} tours · ${participants.size} participants · consensus sur ${ok} risque${ok > 1 ? 's' : ''} sur ${res.length}</p>
     </header>
     <div class="res-grid wide-left">
@@ -1881,6 +1885,10 @@ const TRUTH = {
   machines: [4, 5], demarrage: [4, 5], penalites: [3, 4], fournisseur: [3, 5], stock: [3, 3], cout_matiere: [3, 3],
   capacite: [4, 3], pannes: [3, 4], pieces: [3, 3], maint_prev: [3, 3], reglage: [3, 3], qualite: [3, 4], audit: [2, 5],
   recrutement: [4, 4], formation: [4, 3], absence: [3, 2], securite: [2, 4], budget: [3, 3], planification: [3, 3], client: [2, 5],
+  // Cas IT / cybersécurité
+  ransomware: [3, 5], phishing: [4, 4], fuite: [3, 5], config: [4, 3], acces: [3, 4], indispo: [3, 4], perte: [2, 4],
+  migration: [4, 3], competences: [3, 3], cle: [4, 3], conformite: [2, 3], vulnerabilite: [3, 3],
+  ddos: [2, 2], interne: [2, 3], reputation: [2, 3], chaine: [2, 2],
 };
 const clamp = (x) => Math.max(1, Math.min(5, Math.round(x)));
 

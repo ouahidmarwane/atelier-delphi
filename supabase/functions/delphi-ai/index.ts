@@ -9,7 +9,7 @@ const cors = {
 };
 
 type Line = { id: string; q: string; text: string };
-type Payload = { questions: { key: string; title: string }[]; lines: Line[]; themes: { id: string; label: string }[] };
+type Payload = { questions: { key: string; title: string }[]; lines: Line[]; themes: { id: string; label: string }[]; context?: string };
 
 let modelCache: string[] | null = null;
 
@@ -72,8 +72,8 @@ function prompt(p: Payload) {
   const qs = p.questions.map((q) => `- ${q.key} : ${q.title}`).join("\n");
   const themes = p.themes.map((t) => `- ${t.id} : ${t.label}`).join("\n");
   const lines = p.lines.map((l) => `${l.id} | ${l.q} | ${l.text}`).join("\n");
-  return `Tu analyses les réponses d'étudiants à un atelier Delphi de gestion des risques.
-Scénario : MecaParts Maroc lance en 3 mois une nouvelle ligne de production de pièces moteur en aluminium pour un constructeur automobile (machines importées livrées en 8 semaines, 30 opérateurs à recruter et former, un seul fournisseur de matière, usine déjà à 85 % de capacité, moins de 50 pièces défectueuses par million exigées et audit client avant démarrage, pénalité de 2 % par semaine de retard).
+  return `Tu analyses les réponses des participants à un atelier Delphi de gestion des risques.
+Scénario : ${p.context || "projet d'entreprise soumis à une analyse de risques"}
 
 Questions :
 ${qs}
@@ -154,6 +154,7 @@ Deno.serve(async (req) => {
     if (!p?.lines?.length) return json({ questions: [] });
     p.themes = (p.themes ?? []).slice(0, 40).map((t) => ({ id: String(t.id).slice(0, 40), label: String(t.label).slice(0, 80) }));
     p.questions = (p.questions ?? []).slice(0, 6).map((q) => ({ key: String(q.key).slice(0, 10), title: String(q.title).slice(0, 160) }));
+    p.context = String(p.context ?? "").slice(0, 1200);
     p.lines = p.lines.slice(0, 800).map((l) => ({ id: String(l.id), q: String(l.q), text: String(l.text).slice(0, 200) }));
     const valid = new Set(p.lines.map((l) => l.id));
     const qOf = Object.fromEntries(p.lines.map((l) => [l.id, l.q]));

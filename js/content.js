@@ -1,3 +1,4 @@
+import { IT_SCENARIO, IT_GROUPS, IT_QUESTIONS, IT_THEMES, IT_BOT_LINES, IT_BOT_ARGS, IT_BOT_MEASURES } from './example-it.js?v=202612030916';
 // Contenu de l'atelier : scénario, départements, questions et catalogue d'analyse.
 // Tout le texte affiché à la classe se modifie ici.
 
@@ -13,6 +14,8 @@ const DEFAULT_SCENARIO = {
     { figure: '85 %', unit: 'de capacité', text: 'déjà utilisés dans l’usine actuelle' },
     { figure: '< 50', unit: 'pièces défectueuses', text: 'par million exigées, audit client avant démarrage' },
   ],
+  timelineCaption: 'Il reste 4 semaines entre l’arrivée des machines et le démarrage pour installer, régler, former et passer l’audit',
+  resultTitle: 'du lancement de la ligne',
   // Frise de 12 semaines affichée sous le scénario
   timeline: [
     { week: 0, label: 'Commande reçue' },
@@ -177,7 +180,7 @@ const DEFAULT_THEMES = [
 
 
 // Réponses des participants fictifs du mode répétition, par département et par question
-export const BOT_LINES = {
+const MECA_BOT_LINES = {
   prod: {
     q1: ['Retard du démarrage de la ligne', 'Arrêt imprévu de la production', 'Capacité de l’usine déjà saturée à 85 %', 'Non-respect du programme de production', 'Déséquilibre de la ligne au démarrage'],
     q2: ['Machines livrées en retard', 'Planification trop serrée sur 3 mois', 'Opérateurs pas encore formés', 'Mauvaise organisation des postes'],
@@ -217,12 +220,12 @@ export const BOT_NAMES = [
 ];
 
 // Arguments des participants fictifs quand leur note s'écarte du groupe
-export const BOT_ARGS = {
+const MECA_BOT_ARGS = {
   up: ['Le délai de 3 mois ne laisse aucune marge', 'Nous avons déjà vécu ce problème sur l’ancienne ligne', 'Une seule défaillance bloque toute la production', 'Le constructeur ne tolérera aucun retard'],
   down: ['Un plan de secours existe déjà dans notre service', 'Le fournisseur a toujours tenu ses délais', 'Ce risque est rare dans notre usine', 'Les procédures actuelles couvrent déjà ce cas'],
 };
 
-export const BOT_MEASURES = {
+const MECA_BOT_MEASURES = {
   machines: 'Suivi hebdomadaire du fournisseur et pénalités contractuelles',
   demarrage: 'Démarrage progressif avec une équipe pilote',
   penalites: 'Négocier un plan de montée en cadence avec le constructeur',
@@ -290,11 +293,34 @@ export let THEMES = DEFAULT_THEMES;
 export let themeById = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 export let CONFIG_VERSION = 0;
 export let IS_EXAMPLE = true;
+export let EXAMPLE_KIND = 'it';
+export let BOT_LINES = IT_BOT_LINES;
+export let BOT_ARGS = IT_BOT_ARGS;
+export let BOT_MEASURES = IT_BOT_MEASURES;
+
+// Deux exemples fournis : le cas IT / cybersécurité (démo) et le cas industriel MecaParts (cours)
+const PACKS = {
+  it: { themes: IT_THEMES, lines: IT_BOT_LINES, args: IT_BOT_ARGS, measures: IT_BOT_MEASURES },
+  mecaparts: { themes: DEFAULT_THEMES, lines: MECA_BOT_LINES, args: MECA_BOT_ARGS, measures: MECA_BOT_MEASURES },
+};
 const DEFAULT_RULES = { maxRisks: RULES.maxRisks, consensusShare: RULES.consensusShare };
 
-// Exemple fourni : le cas MecaParts du cours
+// Exemple de démo : DataNova Maroc, migration cloud et cybersécurité
 export const EXAMPLE_CONFIG = {
-  example: true,
+  example: 'it',
+  scenario: IT_SCENARIO,
+  groups: IT_GROUPS,
+  questions: IT_QUESTIONS.others,
+  riskQuestion: IT_QUESTIONS.risk,
+  measures: true,
+  measureQuestion: IT_QUESTIONS.measure,
+  maxRisks: 8,
+  consensus: 70,
+};
+
+// Exemple du cours : le cas MecaParts
+export const MECAPARTS_CONFIG = {
+  example: 'mecaparts',
   scenario: DEFAULT_SCENARIO,
   groups: DEFAULT_DEPARTMENTS.map((d) => ({ id: d.id, name: d.name })),
   questions: DEFAULT_QUESTIONS.filter((q) => q.key !== 'q1' && q.key !== 'q4').map((q) => ({ key: q.key, title: q.title, hint: q.hint })),
@@ -321,8 +347,15 @@ export const BLANK_CONFIG = {
 };
 
 export function applyConfig(cfg) {
-  const c = cfg || EXAMPLE_CONFIG;
+  // Un ancien atelier sans configuration est le cas MecaParts du cours
+  const c = cfg || MECAPARTS_CONFIG;
   IS_EXAMPLE = !!c.example;
+  EXAMPLE_KIND = c.example === 'it' ? 'it' : c.example ? 'mecaparts' : null;
+  // Atelier personnalisé : les participants fictifs reprennent les réponses du cas IT
+  const pack = PACKS[EXAMPLE_KIND || 'it'];
+  BOT_LINES = pack.lines;
+  BOT_ARGS = pack.args;
+  BOT_MEASURES = pack.measures;
   SCENARIO = { ...BLANK_CONFIG.scenario, ...c.scenario, facts: c.scenario?.facts || [], timeline: c.scenario?.timeline || [] };
   DEPARTMENTS = (c.groups || []).map((g, k) => ({ id: g.id, name: g.name, color: GROUP_COLORS[k % GROUP_COLORS.length] }));
   deptById = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d]));
@@ -332,7 +365,7 @@ export function applyConfig(cfg) {
     ...(c.measures ? [{ key: 'q4', title: c.measureQuestion || DEFAULT_QUESTIONS[3].title, hint: 'Facultatif · une mesure par ligne', optional: true }] : []),
   ];
   // Le catalogue de mots-clés ne sert qu'à l'exemple : pour un autre scénario, l'IA ou le regroupement par texte prend le relais
-  THEMES = c.example ? DEFAULT_THEMES : [];
+  THEMES = EXAMPLE_KIND ? PACKS[EXAMPLE_KIND].themes : [];
   themeById = Object.fromEntries(THEMES.map((t) => [t.id, t]));
   RULES.maxRisks = Math.max(3, Math.min(15, Number(c.maxRisks) || DEFAULT_RULES.maxRisks));
   RULES.consensusShare = Math.max(0.5, Math.min(1, (Number(c.consensus) || 70) / 100));
