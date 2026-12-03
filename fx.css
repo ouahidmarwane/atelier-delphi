@@ -10,10 +10,10 @@
 /* Lumières d'ambiance qui dérivent lentement derrière tout */
 .ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .ambient i { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; opacity: 0.8; filter: blur(50px); will-change: transform; }
-.ambient .l1 { background: radial-gradient(circle, rgba(222, 140, 50, 0.24), transparent 65%); top: -20vmax; right: -12vmax; animation: drift1 26s ease-in-out infinite alternate; }
+.ambient .l1 { background: radial-gradient(circle, rgba(222, 140, 50, 0.1), transparent 65%); top: -20vmax; right: -12vmax; animation: drift1 26s ease-in-out infinite alternate; }
 .ambient .l2 { background: radial-gradient(circle, rgba(14, 59, 60, 0.14), transparent 65%); bottom: -26vmax; left: -18vmax; animation: drift2 32s ease-in-out infinite alternate; }
-.ambient .l4 { background: radial-gradient(circle, rgba(222, 140, 50, 0.12), transparent 65%); bottom: -24vmax; right: 8vmax; width: 52vmax; height: 52vmax; animation: drift2 30s ease-in-out infinite alternate-reverse; }
-.ambient .l5 { background: radial-gradient(circle, rgba(232, 160, 70, 0.1), transparent 65%); top: 18%; left: -16vmax; width: 46vmax; height: 46vmax; animation: drift1 34s ease-in-out infinite alternate-reverse; }
+.ambient .l4 { background: radial-gradient(circle, rgba(222, 140, 50, 0.05), transparent 65%); bottom: -24vmax; right: 8vmax; width: 52vmax; height: 52vmax; animation: drift2 30s ease-in-out infinite alternate-reverse; }
+.ambient .l5 { background: radial-gradient(circle, rgba(232, 160, 70, 0.04), transparent 65%); top: 18%; left: -16vmax; width: 46vmax; height: 46vmax; animation: drift1 34s ease-in-out infinite alternate-reverse; }
 .ambient .l3 { background: radial-gradient(circle, rgba(14, 59, 60, 0.07), transparent 65%); top: 30%; left: 35%; width: 44vmax; height: 44vmax; animation: drift3 38s ease-in-out infinite alternate; }
 @keyframes drift1 { to { transform: translate(-14vmax, 10vmax) scale(1.1); } }
 @keyframes drift2 { to { transform: translate(16vmax, -8vmax) scale(1.15); } }
