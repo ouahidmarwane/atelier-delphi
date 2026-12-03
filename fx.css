@@ -625,7 +625,8 @@ html, body { overflow-x: clip; }
 /* Landing hero : Arabic */
 .landing { position: relative; overflow: hidden; }
 .landing-inner { position: relative; z-index: 1; }
-.hero-ar { position: absolute; top: 4vh; right: 4vw; width: min(40vw, 600px); aspect-ratio: 1; pointer-events: none; z-index: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.hero-ar { position: absolute; top: -4vh; right: 2vw; width: min(36vw, 560px); height: min(36vw, 560px); pointer-events: none; z-index: 0; display: block; text-align: center; perspective: 900px; }
+.hero-ar .ha-type { margin-top: 24%; display: inline-block; }
 .ha-star { position: absolute; inset: 0; width: 100%; height: 100%; animation: hm-rot 160s linear infinite; }
 .ha-star polygon, .ha-star .t { fill: none; stroke: #0E3B3C; stroke-opacity: 0.13; stroke-width: 1; }
 .ha-star .dash { stroke-dasharray: 2 8; stroke-opacity: 0.2; }
@@ -633,14 +634,17 @@ html, body { overflow-x: clip; }
 .ha-blur { position: absolute; border-radius: 50%; filter: blur(70px); }
 .ha-blur.b1 { width: 52%; height: 40%; left: 24%; top: 26%; background: rgba(201, 130, 43, 0.28); animation: hm-breathe 8s ease-in-out infinite; }
 .ha-blur.b2 { width: 50%; height: 50%; left: 0; top: 40%; background: rgba(14, 59, 60, 0.12); animation: drift2 26s ease-in-out infinite alternate; }
-.ha-type { position: relative; line-height: 1; margin-top: -4%; animation: ha-in 1.4s var(--ease) both; }
+.ha-type { position: relative; line-height: 1; transform-style: preserve-3d; animation: ha-in 1.4s var(--ease) both, ha-float 9s 1.4s ease-in-out infinite; }
 .ha-word, .ha-glow { font-family: 'Reem Kufi', 'Noto Kufi Arabic', sans-serif; font-weight: 700; font-size: min(11vw, 190px); line-height: 1.15; display: block; }
-.ha-word { position: relative; color: #0E3B3C; }
-.ha-glow { position: absolute; inset: 0; color: #C9822B; filter: blur(22px); opacity: 0.55; transform: translateY(6%); animation: hm-breathe 6s ease-in-out infinite; }
-.ha-verse { position: relative; margin-top: 1.1rem; font-family: 'Amiri', serif; font-size: min(2.2vw, 2rem); color: #8a5514; animation: ha-in 1.4s 0.3s var(--ease) both; }
+.ha-word { position: relative; color: #135254; background: linear-gradient(170deg, #1d6a6c 0%, #0E3B3C 70%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.ha-word::before { content: attr(data-t); position: absolute; inset: 0; z-index: -1; -webkit-text-fill-color: #0a2c2d; color: #0a2c2d;
+  text-shadow: 1px 1px 0 #0b2f30, 2px 2px 0 #0b2f30, 3px 3px 0 #0a2b2c, 4px 4px 0 #0a2a2b, 5px 5px 0 #092829, 6px 6px 0 #092627, 7px 7px 0 #082425, 8px 8px 0 #082223, 9px 9px 0 #a8661c, 10px 10px 0 #b8741f, 11px 11px 0 #c9822b, 14px 18px 22px rgba(14, 59, 60, 0.35), 24px 34px 50px rgba(201, 130, 43, 0.25); }
+.ha-glow { position: absolute; inset: 0; color: #C9822B; filter: blur(26px); opacity: 0.5; transform: translate(4%, 10%); animation: hm-breathe 6s ease-in-out infinite; }
+.ha-verse { position: relative; margin-top: 1.6rem; font-family: 'Amiri', serif; font-size: min(2.2vw, 2rem); color: #8a5514; animation: ha-in 1.4s 0.3s var(--ease) both; }
 .ha-tr { position: relative; margin-top: 0.3rem; font-size: 0.85rem; color: var(--text-3); font-style: normal; animation: ha-in 1.4s 0.45s var(--ease) both; }
+@keyframes ha-float { 0%, 100% { transform: rotateX(8deg) rotateY(-12deg); } 50% { transform: rotateX(2deg) rotateY(-4deg) translateY(-6px); } }
 @keyframes ha-in { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
 @keyframes hm-rot { to { transform: rotate(360deg); } }
 @keyframes hm-breathe { 50% { transform: scale(1.12); opacity: 0.75; } }
-@media (max-width: 1100px) { .hero-ar { position: relative; top: auto; right: auto; width: min(72vw, 300px); margin: 0 auto 0.5rem; order: -1; } .ha-word, .ha-glow { font-size: 4.6rem; } .ha-verse { font-size: 1.1rem; margin-top: 0.6rem; } .ha-tr { font-size: 0.72rem; } .landing { flex-direction: column; } }
+@media (max-width: 1100px) { .hero-ar { position: relative; top: auto; right: auto; width: min(72vw, 300px); height: min(72vw, 300px); margin: 0 auto 0.5rem; order: -1; } .ha-word, .ha-glow { font-size: 4.6rem; } .ha-verse { font-size: 1.1rem; margin-top: 0.6rem; } .ha-tr { font-size: 0.72rem; } .landing { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .hero-ar, .hero-ar * { animation: none !important; } }
