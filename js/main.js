@@ -1,5 +1,5 @@
 // Point d'entrée : #/join/CODE pour les téléphones, tout le reste pour l'écran animateur.
-import { createStore } from './store.js?v=202612030916';
+import { createStore } from './store.js?v=202612031543';
 
 const store = await createStore();
 
@@ -7,10 +7,10 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, '');
   const [view, code, extra] = hash.split('/');
   if (view === 'join') {
-    const { startPlayer } = await import('./player.js?v=202612030916');
+    const { startPlayer } = await import('./player.js?v=202612031543');
     return startPlayer(store, code || null);
   }
-  const { startHost } = await import('./host.js?v=202612030916');
+  const { startHost } = await import('./host.js?v=202612031543');
   return startHost(store, view === 'host' ? code : null, { view, code, extra });
 }
 

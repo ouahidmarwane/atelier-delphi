@@ -1,4 +1,4 @@
-import { IT_SCENARIO, IT_GROUPS, IT_QUESTIONS, IT_THEMES, IT_BOT_LINES, IT_BOT_ARGS, IT_BOT_MEASURES } from './example-it.js?v=202612030916';
+import { IT_SCENARIO, IT_GROUPS, IT_QUESTIONS, IT_THEMES, IT_BOT_LINES, IT_BOT_ARGS, IT_BOT_MEASURES } from './example-it.js?v=202612031543';
 // Contenu de l'atelier : scénario, départements, questions et catalogue d'analyse.
 // Tout le texte affiché à la classe se modifie ici.
 
@@ -282,7 +282,7 @@ export const quizPoints = (correct, ms, duration = QUIZ_DURATION) =>
 // ---------- Configuration de l'atelier ----------
 // Le scénario, les groupes, les questions et les règles viennent de la configuration de chaque atelier.
 // Ces liaisons « let » sont mises à jour par applyConfig : tous les modules voient la configuration active.
-export const PRODUCT = { name: 'Consensio', tagline: 'Ateliers Delphi de gestion des risques, alignés ISO 31000' };
+export const PRODUCT = { name: 'Shura', tagline: 'La consultation des experts sur vos risques, alignée ISO 31000' };
 export const GROUP_COLORS = ['#3d6fc9', '#2e9a76', '#b7832a', '#7c5cc4', '#c24d78', '#2b8a9e', '#a3542e', '#5f6b7a', '#8a6fd1', '#3f8f4f'];
 
 export let SCENARIO = DEFAULT_SCENARIO;
