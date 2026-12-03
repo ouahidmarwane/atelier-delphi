@@ -1,4 +1,4 @@
-import { IT_SCENARIO, IT_GROUPS, IT_QUESTIONS, IT_THEMES, IT_BOT_LINES, IT_BOT_ARGS, IT_BOT_MEASURES } from './example-it.js?v=202612031604';
+import { IT_SCENARIO, IT_GROUPS, IT_QUESTIONS, IT_THEMES, IT_BOT_LINES, IT_BOT_ARGS, IT_BOT_MEASURES } from './example-it.js?v=202612031608';
 // Contenu de l'atelier : scénario, départements, questions et catalogue d'analyse.
 // Tout le texte affiché à la classe se modifie ici.
 

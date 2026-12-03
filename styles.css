@@ -485,7 +485,7 @@ body.phone { min-height: 100vh; }
 .lockup { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1.2rem; }
 .lockup .mark { width: 3.2rem; height: 3.2rem; }
 .lockup .word { font-size: 2.4rem; font-weight: 600; letter-spacing: -0.03em; color: #0E3B3C; line-height: 1; }
-.lockup .ar { font-size: 1.5rem; color: #C9822B; font-weight: 500; line-height: 1; }
+.lockup .ar { font-family: 'Reem Kufi', sans-serif; font-size: 1.7rem; color: #C9822B; font-weight: 500; line-height: 1; }
 .rep-kicker { display: flex; align-items: center; gap: 0.5rem; }
 .rep-kicker .mark { width: 1.2rem; height: 1.2rem; }
 .mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
